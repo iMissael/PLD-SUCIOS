@@ -19,12 +19,15 @@ export class CreditoSolicitadoDto {
   @Min(0.01)
   monto: number;
 
+  // Ids de cat_origen_recurso (1-5) y cat_destino_recurso (1-4) de la Matriz PLD.
   @IsInt()
   @Min(1)
+  @Max(5)
   origenRecursosId: number;
 
   @IsInt()
   @Min(1)
+  @Max(4)
   destinoRecursosId: number;
 
   @IsInt()

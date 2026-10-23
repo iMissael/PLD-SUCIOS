@@ -9,6 +9,8 @@ async function bootstrap() {
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
+      // Un solo mensaje por campo (p. ej. "rfc es obligatorio" en vez de tres errores).
+      stopAtFirstError: true,
     }),
   );
   app.enableCors();

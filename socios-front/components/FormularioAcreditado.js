@@ -1,4 +1,11 @@
 import React, { useState } from 'react';
+import {
+  CANALES_PAGO,
+  DESTINOS_RECURSOS,
+  ESTATUS_CREDITO_ANTERIOR,
+  ORIGENES_RECURSOS,
+  TIPOS_CREDITO,
+} from '../lib/catalogosPld';
 
 const TIPOS_PERSONA = [
   ['FISICA', 'Persona física'],
@@ -8,15 +15,10 @@ const TIPOS_PERSONA = [
 const ESTATUS = ['ACTIVO', 'INACTIVO'];
 const NIVELES_RIESGO = ['BAJO', 'MEDIO', 'ALTO'];
 
-// Ids de los catálogos de la Matriz PLD (ver socios-service/src/seeds/seed-data.ts).
-const TIPOS_CREDITO = [
-  [1, 'CREDINOMINA INTELIGENTE'],
-  [2, 'FRANQUIFONDO'],
-  [3, 'CREDIPLUS'],
-];
-const ORIGENES_RECURSOS = [1, 2, 3, 4, 5];
-const DESTINOS_RECURSOS = [1, 2, 3, 4];
-const CANALES_PAGO = [1, 2, 3];
+// Mismos formatos que valida la API (create-acreditado.dto.ts).
+const PATRON_RFC_FISICA = '[A-ZÑ&]{4}\\d{6}[A-Z\\d]{3}';
+const PATRON_RFC_MORAL = '[A-ZÑ&]{3}\\d{6}[A-Z\\d]{3}';
+const PATRON_CLAVE_SAT = '\\d{6,7}';
 
 const CAMPOS_TEXTO = [
   'nombre', 'apellidoPaterno', 'apellidoMaterno', 'rfc', 'curp', 'fechaNacimiento',
@@ -29,50 +31,67 @@ const CAMPOS_DOMICILIO = [
   'calle', 'numeroExterior', 'numeroInterior', 'colonia', 'codigoPostal', 'municipio', 'entidad', 'pais',
 ];
 const CAMPOS_CREDITO = ['referencia', 'tipoCreditoId', 'monto', 'origenRecursosId', 'destinoRecursosId', 'canalPagoId'];
+const CAMPOS_HISTORIAL = ['referencia', 'tipoCreditoId', 'monto', 'fechaOtorgamiento', 'estatus'];
 
-/** Acreditado de la API → estado plano del formulario (todo como string, salvo los booleanos). */
-function aFormulario(a = {}) {
-  const f = { tipoPersona: a.tipoPersona ?? 'FISICA', tieneHistorial: !!a.tieneHistorial, esPep: !!a.esPep };
-  for (const c of [...CAMPOS_TEXTO, ...CAMPOS_ENTEROS]) f[c] = a[c] ?? '';
-  f.domicilio = { localidadId: a.domicilio?.localidadId ?? '' };
-  for (const c of CAMPOS_DOMICILIO) f.domicilio[c] = a.domicilio?.[c] ?? '';
-  f.credito = {};
-  for (const c of CAMPOS_CREDITO) f.credito[c] = a.creditoSolicitado?.[c] ?? '';
-  return f;
+const vacio = (v) => v === null || v === undefined || String(v).trim() === '';
+const texto = (v) => (vacio(v) ? null : String(v).trim());
+const entero = (v) => (vacio(v) ? null : parseInt(v, 10));
+const numero = (v) => (vacio(v) ? null : Number(v));
+const conCampos = (campos, origen = {}) => Object.fromEntries(campos.map((c) => [c, origen?.[c] ?? '']));
+
+/**
+ * Acreditado de la API → estado plano del formulario (todo como string, salvo los booleanos).
+ * En el alta llega null (no undefined), por eso no basta con un valor por defecto en el parámetro.
+ */
+function aFormulario(acreditado) {
+  const a = acreditado ?? {};
+  return {
+    tipoPersona: a.tipoPersona ?? 'FISICA',
+    esPep: !!a.esPep,
+    ...conCampos([...CAMPOS_TEXTO, ...CAMPOS_ENTEROS], a),
+    domicilio: conCampos(['localidadId', ...CAMPOS_DOMICILIO], a.domicilio),
+    credito: conCampos(CAMPOS_CREDITO, a.creditoSolicitado),
+    historial: (a.historialCrediticio ?? []).map((h) => conCampos(CAMPOS_HISTORIAL, h)),
+  };
 }
-
-const texto = (v) => (String(v).trim() === '' ? null : String(v).trim());
-const entero = (v) => (String(v).trim() === '' ? null : parseInt(v, 10));
-const tieneDatos = (obj) => Object.values(obj).some((v) => String(v).trim() !== '');
 
 /** Estado del formulario → cuerpo para la API. Los campos vacíos quedan en null. */
 function aPayload(f) {
-  const p = { tipoPersona: f.tipoPersona, tieneHistorial: f.tieneHistorial, esPep: f.esPep };
+  const p = { tipoPersona: f.tipoPersona, esPep: f.esPep };
   for (const c of CAMPOS_TEXTO) p[c] = texto(f[c]);
   for (const c of CAMPOS_ENTEROS) p[c] = entero(f[c]);
   // Una persona moral no lleva apellidos ni CURP (la API rechaza la CURP en morales).
   if (f.tipoPersona === 'MORAL') p.apellidoPaterno = p.apellidoMaterno = p.curp = null;
+
   p.domicilio = { localidadId: entero(f.domicilio.localidadId) };
   for (const c of CAMPOS_DOMICILIO) p.domicilio[c] = texto(f.domicilio[c]);
-  p.creditoSolicitado = tieneDatos(f.credito)
-    ? {
-        referencia: texto(f.credito.referencia),
-        tipoCreditoId: entero(f.credito.tipoCreditoId),
-        monto: f.credito.monto === '' ? null : Number(f.credito.monto),
-        origenRecursosId: entero(f.credito.origenRecursosId),
-        destinoRecursosId: entero(f.credito.destinoRecursosId),
-        canalPagoId: entero(f.credito.canalPagoId),
-      }
-    : null;
+
+  p.creditoSolicitado = {
+    referencia: texto(f.credito.referencia),
+    tipoCreditoId: entero(f.credito.tipoCreditoId),
+    monto: numero(f.credito.monto),
+    origenRecursosId: entero(f.credito.origenRecursosId),
+    destinoRecursosId: entero(f.credito.destinoRecursosId),
+    canalPagoId: entero(f.credito.canalPagoId),
+  };
+
+  p.historialCrediticio = f.historial.map((h) => ({
+    referencia: texto(h.referencia),
+    tipoCreditoId: entero(h.tipoCreditoId),
+    monto: numero(h.monto),
+    fechaOtorgamiento: texto(h.fechaOtorgamiento),
+    estatus: texto(h.estatus),
+  }));
+  p.tieneHistorial = p.historialCrediticio.length > 0;
   return p;
 }
 
 /** Alta: solo se manda lo que se capturó (sin fechaAlta la API usa la fecha del día). */
 function payloadAlta(f) {
+  const sinNulos = (obj) => Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== null));
   const p = aPayload(f);
-  const domicilio = Object.fromEntries(Object.entries(p.domicilio).filter(([, v]) => v !== null));
-  p.domicilio = Object.keys(domicilio).length > 0 ? domicilio : null;
-  return Object.fromEntries(Object.entries(p).filter(([, v]) => v !== null));
+  p.domicilio = sinNulos(p.domicilio);
+  return sinNulos(p);
 }
 
 /** Edición: solo se manda lo que cambió; un campo que se vació viaja como null. */
@@ -90,10 +109,13 @@ function mensajeDeError(data, porDefecto) {
   return Array.isArray(m) ? m.join('\n') : m || porDefecto;
 }
 
-function Campo({ etiqueta, children }) {
+function Campo({ etiqueta, obligatorio, children }) {
   return (
     <label style={{ display: 'flex', flexDirection: 'column', fontSize: 12, gap: 2 }}>
-      {etiqueta}
+      <span>
+        {etiqueta}
+        {obligatorio && <span style={{ color: 'crimson' }}> *</span>}
+      </span>
       {children}
     </label>
   );
@@ -101,33 +123,11 @@ function Campo({ etiqueta, children }) {
 
 const estiloInput = { padding: 6, fontSize: 14 };
 const estiloGrid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 };
+const estiloNota = { fontSize: 12, marginTop: 0, color: '#555' };
 
-export default function FormularioAcreditado({ apiUrl, token, acreditado, onGuardado, onCancelar }) {
-  const esEdicion = !!acreditado;
-  const [inicial] = useState(() => aFormulario(acreditado));
-  const [f, setF] = useState(inicial);
-  const [error, setError] = useState('');
-  const [guardando, setGuardando] = useState(false);
-
-  const moral = f.tipoPersona === 'MORAL';
-  const creditoCapturado = tieneDatos(f.credito);
-
-  const set = (campo) => (e) => {
-    const valor = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
-    setF((prev) => ({ ...prev, [campo]: valor }));
-  };
-  const setDomicilio = (campo) => (e) =>
-    setF((prev) => ({ ...prev, domicilio: { ...prev.domicilio, [campo]: e.target.value } }));
-  const setCredito = (campo) => (e) =>
-    setF((prev) => ({ ...prev, credito: { ...prev.credito, [campo]: e.target.value } }));
-
-  const input = (campo, etiqueta, props = {}) => (
-    <Campo etiqueta={etiqueta}>
-      <input value={f[campo]} onChange={set(campo)} style={estiloInput} {...props} />
-    </Campo>
-  );
-  const select = (valor, onChange, opciones, props = {}) => (
-    <select value={valor} onChange={onChange} style={estiloInput} {...props}>
+function Opciones({ opciones }) {
+  return (
+    <>
       <option value="">—</option>
       {opciones.map((o) => {
         const [v, t] = Array.isArray(o) ? o : [o, o];
@@ -137,6 +137,62 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, onGuar
           </option>
         );
       })}
+    </>
+  );
+}
+
+export default function FormularioAcreditado({ apiUrl, token, acreditado, onGuardado, onCancelar }) {
+  const esEdicion = !!acreditado;
+  const [inicial] = useState(() => aFormulario(acreditado));
+  const [f, setF] = useState(inicial);
+  const [error, setError] = useState('');
+  const [guardando, setGuardando] = useState(false);
+
+  const moral = f.tipoPersona === 'MORAL';
+
+  const valorDe = (e, mayusculas) => {
+    if (e.target.type === 'checkbox') return e.target.checked;
+    return mayusculas ? e.target.value.toUpperCase() : e.target.value;
+  };
+  const set = (campo, mayusculas) => (e) => {
+    const valor = valorDe(e, mayusculas);
+    setF((prev) => ({ ...prev, [campo]: valor }));
+  };
+  const setDomicilio = (campo) => (e) => {
+    const valor = e.target.value;
+    setF((prev) => ({ ...prev, domicilio: { ...prev.domicilio, [campo]: valor } }));
+  };
+  const setCredito = (campo) => (e) => {
+    const valor = e.target.value;
+    setF((prev) => ({ ...prev, credito: { ...prev.credito, [campo]: valor } }));
+  };
+  const setHistorial = (indice, campo) => (e) => {
+    const valor = e.target.value;
+    setF((prev) => ({
+      ...prev,
+      historial: prev.historial.map((h, i) => (i === indice ? { ...h, [campo]: valor } : h)),
+    }));
+  };
+  const agregarHistorial = () =>
+    setF((prev) => ({ ...prev, historial: [...prev.historial, conCampos(CAMPOS_HISTORIAL)] }));
+  const quitarHistorial = (indice) =>
+    setF((prev) => ({ ...prev, historial: prev.historial.filter((_, i) => i !== indice) }));
+
+  /** Input de un campo del nivel principal. `obligatorio` lo marca con * y lo exige al enviar. */
+  const input = (campo, etiqueta, { obligatorio = false, mayusculas = false, ...props } = {}) => (
+    <Campo etiqueta={etiqueta} obligatorio={obligatorio}>
+      <input
+        value={f[campo]}
+        onChange={set(campo, mayusculas)}
+        style={estiloInput}
+        required={obligatorio}
+        {...props}
+      />
+    </Campo>
+  );
+  const select = (valor, onChange, opciones, props = {}) => (
+    <select value={valor} onChange={onChange} style={estiloInput} {...props}>
+      <Opciones opciones={opciones} />
     </select>
   );
 
@@ -171,10 +227,14 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, onGuar
       style={{ border: '1px solid #ccc', borderRadius: 4, padding: 16, marginTop: 16, background: '#fafafa' }}
     >
       <h2 style={{ marginTop: 0 }}>{esEdicion ? `Editar acreditado ${acreditado.id}` : 'Alta de acreditado'}</h2>
+      <p style={estiloNota}>
+        <span style={{ color: 'crimson' }}>*</span> Obligatorio: son los datos que la Matriz PLD usa para evaluar el
+        crédito y generar alertas.
+      </p>
 
       <h3>Datos generales</h3>
       <div style={estiloGrid}>
-        <Campo etiqueta="Tipo de persona *">
+        <Campo etiqueta="Tipo de persona" obligatorio>
           <select value={f.tipoPersona} onChange={set('tipoPersona')} style={estiloInput} required>
             {TIPOS_PERSONA.map(([v, t]) => (
               <option key={v} value={v}>
@@ -183,14 +243,26 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, onGuar
             ))}
           </select>
         </Campo>
-        {input('nombre', moral ? 'Razón social *' : 'Nombre *', { required: true })}
-        {!moral && input('apellidoPaterno', 'Apellido paterno')}
+        {input('nombre', moral ? 'Razón social' : 'Nombre', { obligatorio: true })}
+        {!moral && input('apellidoPaterno', 'Apellido paterno', { obligatorio: true })}
         {!moral && input('apellidoMaterno', 'Apellido materno')}
-        {input('rfc', 'RFC')}
-        {!moral && input('curp', 'CURP', { maxLength: 18 })}
-        {input('fechaNacimiento', moral ? 'Fecha de constitución' : 'Fecha de nacimiento', { type: 'date' })}
-        {input('paisNacimiento', 'País de nacimiento')}
-        {input('nacionalidad', 'Nacionalidad')}
+        {input('rfc', moral ? 'RFC (12 caracteres)' : 'RFC (13 caracteres)', {
+          obligatorio: true,
+          mayusculas: true,
+          pattern: moral ? PATRON_RFC_MORAL : PATRON_RFC_FISICA,
+          maxLength: moral ? 12 : 13,
+          title: moral ? 'RFC de persona moral, ej. IPA120601HT7' : 'RFC de persona física, ej. PELJ850101AB1',
+        })}
+        {!moral && input('curp', 'CURP (no aplica a extranjeros)', { mayusculas: true, maxLength: 18 })}
+        {input('fechaNacimiento', moral ? 'Fecha de constitución' : 'Fecha de nacimiento', {
+          obligatorio: true,
+          type: 'date',
+        })}
+        {input('paisNacimiento', moral ? 'País de constitución' : 'País de nacimiento', {
+          obligatorio: true,
+          placeholder: 'MEXICO o MEX',
+        })}
+        {input('nacionalidad', 'Nacionalidad', { obligatorio: true, placeholder: 'MEXICANA o MEX' })}
         {input('telefono', 'Teléfono')}
         {input('email', 'Email', { type: 'email' })}
         {esEdicion ? (
@@ -202,23 +274,25 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, onGuar
         )}
       </div>
 
-      <h3>Ubicación y actividad</h3>
+      <h3>Actividad económica</h3>
       <div style={estiloGrid}>
-        {input('zonaGeografica', 'Zona geográfica')}
-        {input('pais', 'País')}
-        {input('entidad', 'Entidad')}
-        {input('localidad', 'Localidad')}
-        {input('actividadEconomica', 'Actividad económica (clave SAT)')}
-        {input('fechaInicioActividad', 'Fecha de inicio de actividad', { type: 'date' })}
+        {input('actividadEconomica', 'Actividad económica (clave SAT)', {
+          obligatorio: true,
+          pattern: PATRON_CLAVE_SAT,
+          maxLength: 7,
+          inputMode: 'numeric',
+          placeholder: 'ej. 8400004',
+          title: 'Clave SAT de 6 o 7 dígitos del catálogo de actividades de la Matriz',
+        })}
+        {input('fechaInicioActividad', 'Fecha de inicio de actividad', { obligatorio: true, type: 'date' })}
         {input('tiempoConstitucion', 'Tiempo de constitución (años)', { type: 'number', min: 0, step: 1 })}
         {input('experienciaActividad', 'Experiencia en su actividad (años)', { type: 'number', min: 0, step: 1 })}
-        {input('origenRecursos', 'Origen de recursos')}
-        {input('destinoRecursos', 'Destino de recursos')}
       </div>
 
       <h3>Domicilio</h3>
+      <p style={estiloNota}>Municipio, entidad y país los toma la Matriz de la localidad.</p>
       <div style={estiloGrid}>
-        <Campo etiqueta="Localidad ID">
+        <Campo etiqueta="Localidad ID (cat_localidad)" obligatorio>
           <input
             type="number"
             min={1}
@@ -226,44 +300,41 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, onGuar
             value={f.domicilio.localidadId}
             onChange={setDomicilio('localidadId')}
             style={estiloInput}
+            placeholder="ej. 105250"
+            required
           />
         </Campo>
         {[
-          ['calle', 'Calle'],
-          ['numeroExterior', 'Número exterior'],
-          ['numeroInterior', 'Número interior'],
-          ['colonia', 'Colonia'],
-          ['codigoPostal', 'Código postal'],
-          ['municipio', 'Municipio'],
-          ['entidad', 'Entidad'],
-          ['pais', 'País'],
-        ].map(([campo, etiqueta]) => (
-          <Campo key={campo} etiqueta={etiqueta}>
+          ['calle', 'Calle', true],
+          ['numeroExterior', 'Número exterior', true],
+          ['numeroInterior', 'Número interior', false],
+          ['colonia', 'Colonia', true],
+          ['codigoPostal', 'Código postal', true],
+          ['municipio', 'Municipio', false],
+          ['entidad', 'Entidad', false],
+          ['pais', 'País', false],
+        ].map(([campo, etiqueta, obligatorio]) => (
+          <Campo key={campo} etiqueta={etiqueta} obligatorio={obligatorio}>
             <input
               value={f.domicilio[campo]}
               onChange={setDomicilio(campo)}
               style={estiloInput}
-              {...(campo === 'codigoPostal' ? { pattern: '\\d{5}', maxLength: 5 } : {})}
+              required={obligatorio}
+              {...(campo === 'codigoPostal' ? { pattern: '\\d{5}', maxLength: 5, inputMode: 'numeric' } : {})}
             />
           </Campo>
         ))}
       </div>
 
       <h3>Crédito solicitado</h3>
-      <p style={{ fontSize: 12, marginTop: 0 }}>Opcional; si capturas algún dato, todos los campos son obligatorios.</p>
       <div style={estiloGrid}>
-        <Campo etiqueta="Referencia">
-          <input
-            value={f.credito.referencia}
-            onChange={setCredito('referencia')}
-            style={estiloInput}
-            required={creditoCapturado}
-          />
+        <Campo etiqueta="Referencia" obligatorio>
+          <input value={f.credito.referencia} onChange={setCredito('referencia')} style={estiloInput} required />
         </Campo>
-        <Campo etiqueta="Tipo de crédito">
-          {select(f.credito.tipoCreditoId, setCredito('tipoCreditoId'), TIPOS_CREDITO, { required: creditoCapturado })}
+        <Campo etiqueta="Tipo de crédito" obligatorio>
+          {select(f.credito.tipoCreditoId, setCredito('tipoCreditoId'), TIPOS_CREDITO, { required: true })}
         </Campo>
-        <Campo etiqueta="Monto">
+        <Campo etiqueta="Monto" obligatorio>
           <input
             type="number"
             min={0.01}
@@ -271,34 +342,84 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, onGuar
             value={f.credito.monto}
             onChange={setCredito('monto')}
             style={estiloInput}
-            required={creditoCapturado}
+            required
           />
         </Campo>
-        <Campo etiqueta="Origen de recursos (ID)">
-          {select(f.credito.origenRecursosId, setCredito('origenRecursosId'), ORIGENES_RECURSOS, {
-            required: creditoCapturado,
-          })}
+        <Campo etiqueta="Origen de recursos" obligatorio>
+          {select(f.credito.origenRecursosId, setCredito('origenRecursosId'), ORIGENES_RECURSOS, { required: true })}
         </Campo>
-        <Campo etiqueta="Destino de recursos (ID)">
-          {select(f.credito.destinoRecursosId, setCredito('destinoRecursosId'), DESTINOS_RECURSOS, {
-            required: creditoCapturado,
-          })}
+        <Campo etiqueta="Destino de recursos" obligatorio>
+          {select(f.credito.destinoRecursosId, setCredito('destinoRecursosId'), DESTINOS_RECURSOS, { required: true })}
         </Campo>
-        <Campo etiqueta="Canal de pago (ID)">
-          {select(f.credito.canalPagoId, setCredito('canalPagoId'), CANALES_PAGO, { required: creditoCapturado })}
+        <Campo etiqueta="Canal de pago" obligatorio>
+          {select(f.credito.canalPagoId, setCredito('canalPagoId'), CANALES_PAGO, { required: true })}
         </Campo>
       </div>
 
+      <h3>Historial crediticio</h3>
+      <p style={estiloNota}>Créditos anteriores del acreditado. Déjalo vacío si no tiene.</p>
+      {f.historial.map((h, i) => (
+        <div
+          key={i}
+          style={{ ...estiloGrid, alignItems: 'end', padding: 8, marginBottom: 8, border: '1px dashed #ccc' }}
+        >
+          <Campo etiqueta="Referencia" obligatorio>
+            <input value={h.referencia} onChange={setHistorial(i, 'referencia')} style={estiloInput} required />
+          </Campo>
+          <Campo etiqueta="Tipo de crédito" obligatorio>
+            {select(h.tipoCreditoId, setHistorial(i, 'tipoCreditoId'), TIPOS_CREDITO, { required: true })}
+          </Campo>
+          <Campo etiqueta="Monto" obligatorio>
+            <input
+              type="number"
+              min={0}
+              step={0.01}
+              value={h.monto}
+              onChange={setHistorial(i, 'monto')}
+              style={estiloInput}
+              required
+            />
+          </Campo>
+          <Campo etiqueta="Fecha de otorgamiento" obligatorio>
+            <input
+              type="date"
+              value={h.fechaOtorgamiento}
+              onChange={setHistorial(i, 'fechaOtorgamiento')}
+              style={estiloInput}
+              required
+            />
+          </Campo>
+          <Campo etiqueta="Estatus" obligatorio>
+            {select(h.estatus, setHistorial(i, 'estatus'), ESTATUS_CREDITO_ANTERIOR, { required: true })}
+          </Campo>
+          <button type="button" onClick={() => quitarHistorial(i)} style={{ padding: '6px 12px' }}>
+            Quitar
+          </button>
+        </div>
+      ))}
+      <button type="button" onClick={agregarHistorial} style={{ padding: '6px 12px' }}>
+        + Agregar crédito anterior
+      </button>
+
       <h3>Perfil PLD</h3>
+      <p style={estiloNota}>Nivel de riesgo y PEP los calcula la Matriz al evaluar; aquí son solo de referencia.</p>
       <div style={estiloGrid}>
         <Campo etiqueta="Estatus">{select(f.estatus, set('estatus'), ESTATUS)}</Campo>
         <Campo etiqueta="Nivel de riesgo">{select(f.nivelRiesgo, set('nivelRiesgo'), NIVELES_RIESGO)}</Campo>
         <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <input type="checkbox" checked={f.esPep} onChange={set('esPep')} /> Es PEP
         </label>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <input type="checkbox" checked={f.tieneHistorial} onChange={set('tieneHistorial')} /> Tiene historial
-        </label>
+      </div>
+
+      <h3>Otros datos</h3>
+      <p style={estiloNota}>La Matriz no usa estos campos.</p>
+      <div style={estiloGrid}>
+        {input('zonaGeografica', 'Zona geográfica')}
+        {input('pais', 'País')}
+        {input('entidad', 'Entidad')}
+        {input('localidad', 'Localidad (texto)')}
+        {input('origenRecursos', 'Origen de recursos (texto)')}
+        {input('destinoRecursos', 'Destino de recursos (texto)')}
       </div>
 
       {error && <p style={{ color: 'crimson', whiteSpace: 'pre-wrap' }}>{error}</p>}

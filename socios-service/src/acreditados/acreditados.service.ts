@@ -12,6 +12,18 @@ import { Acreditado, TipoPersona } from './entities/acreditado.entity';
 import { CreateAcreditadoDto } from './dto/create-acreditado.dto';
 import { UpdateAcreditadoDto } from './dto/update-acreditado.dto';
 
+/** Datos que la Matriz PLD necesita para evaluar: se piden en el alta y no se pueden vaciar después. */
+const CAMPOS_EVALUACION = [
+  'rfc',
+  'fechaNacimiento',
+  'paisNacimiento',
+  'nacionalidad',
+  'actividadEconomica',
+  'fechaInicioActividad',
+  'domicilio',
+  'creditoSolicitado',
+] as const;
+
 @Injectable()
 export class AcreditadosService {
   constructor(
@@ -25,6 +37,8 @@ export class AcreditadosService {
       codigo: dto.codigo ?? `ACR-${randomUUID()}`,
       // Sin fechaAlta (o con null) se omite la columna y aplica el DEFAULT CURRENT_DATE.
       fechaAlta: dto.fechaAlta ?? undefined,
+      tieneHistorial:
+        dto.tieneHistorial ?? (dto.historialCrediticio?.length ?? 0) > 0,
     });
     this.validarCurp(acreditado);
     return this.acreditadosRepo.save(acreditado);
@@ -46,6 +60,7 @@ export class AcreditadosService {
   async update(id: string, dto: UpdateAcreditadoDto): Promise<Acreditado> {
     const acreditado = await this.findOne(id);
     Object.assign(acreditado, dto);
+    this.validarDatosEvaluacion(dto, acreditado);
     this.validarCurp(acreditado);
     return this.acreditadosRepo.save(acreditado);
   }
@@ -59,6 +74,27 @@ export class AcreditadosService {
     const where: FindOptionsWhere<Acreditado>[] = [{ codigo: id }];
     if (isUUID(id)) where.push({ id });
     return where;
+  }
+
+  private validarDatosEvaluacion(
+    dto: UpdateAcreditadoDto,
+    acreditado: Acreditado,
+  ): void {
+    const vaciados: string[] = CAMPOS_EVALUACION.filter(
+      (campo) => campo in dto && (dto[campo] === null || dto[campo] === ''),
+    );
+    if (
+      acreditado.tipoPersona !== TipoPersona.MORAL &&
+      'apellidoPaterno' in dto &&
+      !dto.apellidoPaterno
+    ) {
+      vaciados.push('apellidoPaterno');
+    }
+    if (vaciados.length > 0) {
+      throw new BadRequestException(
+        vaciados.map((campo) => `${campo} es obligatorio para la evaluación PLD`),
+      );
+    }
   }
 
   private validarCurp(acreditado: Acreditado): void {

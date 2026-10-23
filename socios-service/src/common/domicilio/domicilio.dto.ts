@@ -1,10 +1,11 @@
-import { IsInt, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, Matches, Min } from 'class-validator';
 
 export class DomicilioDto {
+  // Id de cat_localidad de la Matriz PLD (hoy va de 1 a 360517). No se pone tope:
+  // la Matriz revisa que exista y esté activa al importar al acreditado.
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(38017)
   localidadId?: number;
 
   @IsOptional()

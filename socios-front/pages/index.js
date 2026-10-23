@@ -1,5 +1,12 @@
 import React, { useState } from 'react';
 import FormularioAcreditado from '../components/FormularioAcreditado';
+import {
+  CANALES_PAGO,
+  DESTINOS_RECURSOS,
+  ORIGENES_RECURSOS,
+  TIPOS_CREDITO,
+  nombreCatalogo,
+} from '../lib/catalogosPld';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
@@ -57,10 +64,10 @@ function formatearCreditoSolicitado(c) {
   return [
     `Referencia: ${c.referencia}`,
     `Monto: ${formatearMonto(c.monto)}`,
-    `Tipo de crédito: ${c.tipoCreditoId}`,
-    `Origen de recursos: ${c.origenRecursosId}`,
-    `Destino de recursos: ${c.destinoRecursosId}`,
-    `Canal de pago: ${c.canalPagoId}`,
+    `Tipo de crédito: ${nombreCatalogo(TIPOS_CREDITO, c.tipoCreditoId)}`,
+    `Origen de recursos: ${nombreCatalogo(ORIGENES_RECURSOS, c.origenRecursosId)}`,
+    `Destino de recursos: ${nombreCatalogo(DESTINOS_RECURSOS, c.destinoRecursosId)}`,
+    `Canal de pago: ${nombreCatalogo(CANALES_PAGO, c.canalPagoId)}`,
   ].join('\n');
 }
 
@@ -69,7 +76,7 @@ function formatearHistorialCrediticio(historial) {
   return historial
     .map(
       (h) =>
-        `• ${h.referencia} — ${formatearMonto(h.monto)}, tipo ${h.tipoCreditoId}, ` +
+        `• ${h.referencia} — ${formatearMonto(h.monto)}, ${nombreCatalogo(TIPOS_CREDITO, h.tipoCreditoId)}, ` +
         `otorgado ${h.fechaOtorgamiento}, ${h.estatus}`,
     )
     .join('\n');

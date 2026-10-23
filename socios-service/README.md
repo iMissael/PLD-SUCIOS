@@ -57,9 +57,9 @@ POST /auth/login
 { "email": "admin@acreditados-service.local", "password": "Admin123!" }
 ```
 
-Responde un `accessToken` (JWT). `GET /acreditados` y `GET /acreditados/:id`
-son públicos para la integración; las operaciones de escritura de acreditados
-y las rutas de `personas-relacionadas` requieren `Authorization: Bearer <token>`.
+Responde un `accessToken` (JWT). Todas las rutas de `acreditados` y de
+`personas-relacionadas` requieren `Authorization: Bearer <token>`; la Matriz PLD
+(denuncias-app) hace login con `external.services.acreditados.usuario` antes de consultar.
 Las rutas de `usuarios` además requieren rol `ADMIN`.
 `admin@acreditados-service.local` es un alias del administrador de prueba
 existente y acepta `Admin123!`; no crea un usuario adicional.
@@ -69,7 +69,7 @@ existente y acepta `Admin123!`; no crea un usuario adicional.
 - `POST /auth/login`
 - `POST /usuarios` · `GET /usuarios` · `GET /usuarios/:id` · `PATCH /usuarios/:id` · `DELETE /usuarios/:id` (solo ADMIN)
 - `GET /acreditados` · `GET /acreditados/:id` (sin filtros; admite códigos públicos como `CLI-900`)
-- `POST /acreditados` · `PATCH /acreditados/:id` · `DELETE /acreditados/:id` (requieren token)
+- `POST /acreditados` · `PATCH /acreditados/:id` · `DELETE /acreditados/:id`
 - `POST /personas-relacionadas` · `GET /personas-relacionadas?acreditadoId=<uuid-o-codigo>` · `GET /personas-relacionadas/:id` · `PATCH /personas-relacionadas/:id` · `DELETE /personas-relacionadas/:id`
 
 ## Domicilio y CURP
@@ -86,18 +86,37 @@ Los acreditados y usuarios comparten el mismo domicilio desglosado
 ```
 
 En la base son columnas `domicilio_calle`, `domicilio_numero_exterior`, etc.
-Todos los campos son opcionales; `codigoPostal` debe tener 5 dígitos.
+`codigoPostal` debe tener 5 dígitos. En usuarios todos los campos son opcionales;
+en acreditados hay campos obligatorios (ver abajo).
 
-Los acreditados pueden incluir `paisNacimiento` y `fechaInicioActividad`
-(formato `AAAA-MM-DD`).
-El domicilio acepta `localidadId` entre `1` y `38017`. `actividadEconomica`
-acepta claves SAT numéricas entre `100008` y `9999999`; se conservan también
-las etiquetas textuales de los registros de prueba existentes. `creditoSolicitado`
-e `historialCrediticio` son opcionales y se guardan como JSONB.
+### Datos obligatorios en el alta (`POST /acreditados`)
+
+Son los que la Matriz PLD (denuncias-app) usa para evaluar el crédito y generar
+alertas. Un `PATCH` no puede vaciarlos.
+
+| Campo | Regla |
+|---|---|
+| `tipoPersona`, `nombre` | Nombre o razón social |
+| `apellidoPaterno` | Solo personas físicas |
+| `rfc` | 13 caracteres en físicas, 12 en morales (se pasa a mayúsculas) |
+| `fechaNacimiento` | `AAAA-MM-DD`; en morales es la fecha de constitución |
+| `paisNacimiento`, `nacionalidad` | ISO-3 (`MEX`), gentilicio (`MEXICANA`) o nombre (`MEXICO`) |
+| `actividadEconomica` | Clave SAT de `cat_actividad_economica`, 6 o 7 dígitos entre `100008` y `9999999` |
+| `fechaInicioActividad` | `AAAA-MM-DD` |
+| `domicilio` | `localidadId` (id de `cat_localidad`), `calle`, `numeroExterior`, `colonia` y `codigoPostal` |
+| `creditoSolicitado` | Todos sus campos; ids de `cat_tipo_credito` (1-3), `cat_origen_recurso` (1-5), `cat_destino_recurso` (1-4) y `cat_canal_pago` (1-3) |
+
+`curp` es opcional (los extranjeros no tienen) pero se valida si viene.
+`historialCrediticio` es opcional; si viene y no se manda `tieneHistorial`, este
+se calcula del historial. Crédito e historial se guardan como JSONB. Los registros
+anteriores conservan sus valores (por ejemplo, actividades en texto) hasta que se editen.
 
 ```json
 {
-  "domicilio": { "calle": "CALLE 22" },
+  "domicilio": {
+    "localidadId": 105250, "calle": "CALLE 22", "numeroExterior": "10",
+    "colonia": "CENTRO", "codigoPostal": "06000"
+  },
   "actividadEconomica": "8400004",
   "creditoSolicitado": {
     "referencia": "CRED-0001",
@@ -119,9 +138,9 @@ e `historialCrediticio` son opcionales y se guardan como JSONB.
 }
 ```
 
-El domicilio solo valida el rango numérico del identificador; no se agregó un
-catálogo de localidades. `localidadId: 201945` no es válido bajo el rango
-`1`–`38017`.
+El domicilio solo valida que `localidadId` sea un entero positivo; no se agregó un
+catálogo de localidades. La Matriz revisa que la localidad exista y esté activa
+al importar al acreditado.
 
 La CURP (acreditados, personas relacionadas y usuarios) se valida con `@IsCurp()`
 (`src/common/curp`): se pasa a mayúsculas y se revisan estructura, fecha real,
