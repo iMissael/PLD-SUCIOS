@@ -11,6 +11,7 @@ export class AppController {
       endpoints: {
         auth: '/auth/login',
         usuarios: '/usuarios',
+        empleados: '/empleados',
         acreditados: '/acreditados',
         personasRelacionadas: '/personas-relacionadas',
       },

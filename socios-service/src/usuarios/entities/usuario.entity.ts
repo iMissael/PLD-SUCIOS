@@ -5,7 +5,6 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { Domicilio } from '../../common/domicilio/domicilio.embedded';
 
 export enum RolUsuario {
   ADMIN = 'ADMIN',
@@ -13,6 +12,10 @@ export enum RolUsuario {
   CONSULTA = 'CONSULTA',
 }
 
+/**
+ * Cuenta para entrar al sistema (login y rol). Los datos personales del empleado
+ * (CURP, RFC, domicilio) viven en `empleados`.
+ */
 @Entity('usuarios')
 export class Usuario {
   @PrimaryGeneratedColumn('uuid')
@@ -32,15 +35,6 @@ export class Usuario {
 
   @Column({ default: true })
   activo: boolean;
-
-  @Column({ nullable: true })
-  curp?: string;
-
-  @Column({ nullable: true })
-  rfc?: string;
-
-  @Column(() => Domicilio, { prefix: false })
-  domicilio: Domicilio;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;

@@ -1,9 +1,7 @@
-import { IsEmail, IsEnum, IsOptional, IsString, Matches, MinLength, ValidateNested } from 'class-validator';
-import { Type } from 'class-transformer';
+import { IsEmail, IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
 import { RolUsuario } from '../entities/usuario.entity';
-import { DomicilioDto } from '../../common/domicilio/domicilio.dto';
-import { IsCurp } from '../../common/curp/is-curp.decorator';
 
+/** Cuenta de acceso. Los datos personales del empleado se capturan en /empleados. */
 export class CreateUsuarioDto {
   @IsString()
   nombre: string;
@@ -18,17 +16,4 @@ export class CreateUsuarioDto {
   @IsOptional()
   @IsEnum(RolUsuario)
   rol?: RolUsuario;
-
-  @IsOptional()
-  @IsCurp()
-  curp?: string;
-
-  @IsOptional()
-  @Matches(/^[A-ZÑ&]{4}\d{6}[A-Z\d]{3}$/, { message: 'rfc debe tener 13 caracteres de persona física (ej. TOLA900412AB1)' })
-  rfc?: string;
-
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => DomicilioDto)
-  domicilio?: DomicilioDto;
 }

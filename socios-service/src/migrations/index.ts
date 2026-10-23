@@ -6,6 +6,7 @@ import { RenombrarSociosAAcreditados1792600000000 } from './1792600000000-Renomb
 import { PaisNacimientoYFechaInicioActividad1792600001000 } from './1792600001000-PaisNacimientoYFechaInicioActividad';
 import { DomicilioCreditoHistorialAcreditados1792600003000 } from './1792600003000-DomicilioCreditoHistorialAcreditados';
 import { LocalidadIdDomicilioUsuario1792600004000 } from './1792600004000-LocalidadIdDomicilioUsuario';
+import { SepararEmpleadosDeUsuarios1792600005000 } from './1792600005000-SepararEmpleadosDeUsuarios';
 
 export const MIGRACIONES = [
   CreateInitialTables1758170000000,
@@ -16,4 +17,5 @@ export const MIGRACIONES = [
   PaisNacimientoYFechaInicioActividad1792600001000,
   DomicilioCreditoHistorialAcreditados1792600003000,
   LocalidadIdDomicilioUsuario1792600004000,
+  SepararEmpleadosDeUsuarios1792600005000,
 ];

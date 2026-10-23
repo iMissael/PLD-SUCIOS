@@ -2,6 +2,7 @@ import { config } from 'dotenv';
 import { DataSource } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { Usuario, RolUsuario } from '../usuarios/entities/usuario.entity';
+import { Empleado } from '../empleados/entities/empleado.entity';
 import {
   Acreditado,
   EstatusAcreditado,
@@ -519,68 +520,108 @@ async function run() {
     username: process.env.DB_USER ?? 'postgres',
     password: process.env.DB_PASSWORD ?? 'postgrespassword',
     database: process.env.DB_NAME ?? 'socios_db',
-    entities: [Usuario, Acreditado, PersonaRelacionada],
+    entities: [Usuario, Empleado, Acreditado, PersonaRelacionada],
   });
 
   await dataSource.initialize();
 
   const usuariosRepo = dataSource.getRepository(Usuario);
+  const empleadosRepo = dataSource.getRepository(Empleado);
   const acreditadosRepo = dataSource.getRepository(Acreditado);
   const personasRepo = dataSource.getRepository(PersonaRelacionada);
 
   // --- Usuarios ---
-  // Los usuarios son los empleados: llevan CURP y domicilio (salvo el admin genérico).
+  // Solo cuentas de acceso (login y rol). Los datos personales van en empleados.
   const usuariosDef = [
     { nombre: 'Admin de pruebas', email: 'admin@socios-service.local', rol: RolUsuario.ADMIN, password: 'Admin123!' },
-    {
-      nombre: 'Ana Torres', email: 'ana.torres@socios-service.local', rol: RolUsuario.ANALISTA, password: 'Analista123!',
-      curp: { nombre: 'Ana', apellidoPaterno: 'Torres', apellidoMaterno: 'Luna', fechaNacimiento: '1990-04-12', sexo: 'M' as const, entidad: 'Jalisco' },
-      domicilio: { calle: 'Av. Patria', numeroExterior: '1520', numeroInterior: '4B', colonia: 'Jardines Universidad', codigoPostal: '45110', municipio: 'Zapopan', entidad: 'Jalisco', pais: 'México' },
-    },
-    {
-      nombre: 'Luis Fernández', email: 'luis.fernandez@socios-service.local', rol: RolUsuario.ANALISTA, password: 'Analista123!',
-      curp: { nombre: 'Luis', apellidoPaterno: 'Fernández', apellidoMaterno: 'Ortega', fechaNacimiento: '1988-11-03', sexo: 'H' as const, entidad: 'Nuevo León' },
-      domicilio: { calle: 'Calzada del Valle', numeroExterior: '310', colonia: 'Del Valle', codigoPostal: '66220', municipio: 'San Pedro Garza García', entidad: 'Nuevo León', pais: 'México' },
-    },
-    {
-      nombre: 'Karla Mendoza', email: 'karla.mendoza@socios-service.local', rol: RolUsuario.CONSULTA, password: 'Consulta123!',
-      curp: { nombre: 'Karla', apellidoPaterno: 'Mendoza', apellidoMaterno: 'Ruiz', fechaNacimiento: '1995-07-21', sexo: 'M' as const, entidad: 'Puebla' },
-      domicilio: { calle: 'Calle 5 de Mayo', numeroExterior: '208', colonia: 'Centro', codigoPostal: '72000', municipio: 'Puebla', entidad: 'Puebla', pais: 'México' },
-    },
-    {
-      nombre: 'Jorge Ramírez', email: 'jorge.ramirez@socios-service.local', rol: RolUsuario.CONSULTA, password: 'Consulta123!',
-      curp: { nombre: 'Jorge', apellidoPaterno: 'Ramírez', apellidoMaterno: 'Soto', fechaNacimiento: '1985-02-28', sexo: 'H' as const, entidad: 'Ciudad de México' },
-      domicilio: { calle: 'Insurgentes Sur', numeroExterior: '1605', numeroInterior: '301', colonia: 'San José Insurgentes', codigoPostal: '03900', municipio: 'Benito Juárez', entidad: 'Ciudad de México', pais: 'México' },
-    },
+    { nombre: 'Ana Torres', email: 'ana.torres@socios-service.local', rol: RolUsuario.ANALISTA, password: 'Analista123!' },
+    { nombre: 'Luis Fernández', email: 'luis.fernandez@socios-service.local', rol: RolUsuario.ANALISTA, password: 'Analista123!' },
+    { nombre: 'Karla Mendoza', email: 'karla.mendoza@socios-service.local', rol: RolUsuario.CONSULTA, password: 'Consulta123!' },
+    { nombre: 'Jorge Ramírez', email: 'jorge.ramirez@socios-service.local', rol: RolUsuario.CONSULTA, password: 'Consulta123!' },
   ];
 
-  for (const [idx, u] of usuariosDef.entries()) {
-    const curp = u.curp ? generarCurp(u.curp) : undefined;
-    const rfc = curp ? rfcDeCurp(curp, idx) : undefined;
-    const existente = await usuariosRepo.findOne({ where: { email: u.email } });
-    if (existente) {
-      if (curp && (!existente.curp || !existente.rfc)) {
-        existente.curp = existente.curp ?? curp;
-        existente.rfc = existente.rfc ?? rfcDeCurp(existente.curp, idx);
-        await usuariosRepo.save(existente);
-      }
-      continue;
-    }
+  for (const u of usuariosDef) {
+    if (await usuariosRepo.exists({ where: { email: u.email } })) continue;
     const passwordHash = await bcrypt.hash(u.password, 10);
     await usuariosRepo.save(
-      usuariosRepo.create({
-        nombre: u.nombre,
-        email: u.email,
-        passwordHash,
-        rol: u.rol,
-        curp,
-        rfc,
-        domicilio: u.domicilio,
-      }),
+      usuariosRepo.create({ nombre: u.nombre, email: u.email, passwordHash, rol: u.rol }),
     );
   }
   console.log(`Usuarios listos (${usuariosDef.length}):`);
   usuariosDef.forEach((u) => console.log(`  ${u.email} / ${u.password} (${u.rol})`));
+
+  // --- Empleados ---
+  // La Matriz PLD los cruza contra listas por nombre, CURP y RFC. `email` liga al
+  // empleado con su cuenta de acceso; Rosa Díaz no tiene cuenta.
+  const empleadosDef = [
+    {
+      numeroEmpleado: 'EMP-0001', email: 'ana.torres@socios-service.local',
+      puesto: 'Analista PLD', area: 'Cumplimiento', sucursal: 'Guadalajara', fechaIngreso: '2019-03-01',
+      curp: { nombre: 'Ana', apellidoPaterno: 'Torres', apellidoMaterno: 'Luna', fechaNacimiento: '1990-04-12', sexo: 'M' as const, entidad: 'Jalisco' },
+      domicilio: { calle: 'Av. Patria', numeroExterior: '1520', numeroInterior: '4B', colonia: 'Jardines Universidad', codigoPostal: '45110', municipio: 'Zapopan', entidad: 'Jalisco', pais: 'México' },
+    },
+    {
+      numeroEmpleado: 'EMP-0002', email: 'luis.fernandez@socios-service.local',
+      puesto: 'Analista PLD', area: 'Cumplimiento', sucursal: 'Monterrey', fechaIngreso: '2020-08-17',
+      curp: { nombre: 'Luis', apellidoPaterno: 'Fernández', apellidoMaterno: 'Ortega', fechaNacimiento: '1988-11-03', sexo: 'H' as const, entidad: 'Nuevo León' },
+      domicilio: { calle: 'Calzada del Valle', numeroExterior: '310', colonia: 'Del Valle', codigoPostal: '66220', municipio: 'San Pedro Garza García', entidad: 'Nuevo León', pais: 'México' },
+    },
+    {
+      numeroEmpleado: 'EMP-0003', email: 'karla.mendoza@socios-service.local',
+      puesto: 'Ejecutiva de crédito', area: 'Crédito', sucursal: 'Puebla', fechaIngreso: '2021-01-11',
+      curp: { nombre: 'Karla', apellidoPaterno: 'Mendoza', apellidoMaterno: 'Ruiz', fechaNacimiento: '1995-07-21', sexo: 'M' as const, entidad: 'Puebla' },
+      domicilio: { calle: 'Calle 5 de Mayo', numeroExterior: '208', colonia: 'Centro', codigoPostal: '72000', municipio: 'Puebla', entidad: 'Puebla', pais: 'México' },
+    },
+    {
+      numeroEmpleado: 'EMP-0004', email: 'jorge.ramirez@socios-service.local',
+      puesto: 'Gerente de sucursal', area: 'Operaciones', sucursal: 'CDMX Insurgentes', fechaIngreso: '2016-05-02',
+      curp: { nombre: 'Jorge', apellidoPaterno: 'Ramírez', apellidoMaterno: 'Soto', fechaNacimiento: '1985-02-28', sexo: 'H' as const, entidad: 'Ciudad de México' },
+      domicilio: { calle: 'Insurgentes Sur', numeroExterior: '1605', numeroInterior: '301', colonia: 'San José Insurgentes', codigoPostal: '03900', municipio: 'Benito Juárez', entidad: 'Ciudad de México', pais: 'México' },
+    },
+    {
+      numeroEmpleado: 'EMP-0005', email: undefined,
+      puesto: 'Cajera', area: 'Operaciones', sucursal: 'CDMX Insurgentes', fechaIngreso: '2023-09-04',
+      curp: { nombre: 'Rosa', apellidoPaterno: 'Díaz', apellidoMaterno: 'Herrera', fechaNacimiento: '1998-12-09', sexo: 'M' as const, entidad: 'Ciudad de México' },
+      domicilio: { calle: 'Av. Coyoacán', numeroExterior: '1435', colonia: 'Del Valle Sur', codigoPostal: '03104', municipio: 'Benito Juárez', entidad: 'Ciudad de México', pais: 'México' },
+    },
+  ];
+
+  for (const [idx, e] of empleadosDef.entries()) {
+    const curp = generarCurp(e.curp);
+    const datos = {
+      puesto: e.puesto,
+      area: e.area,
+      sucursal: e.sucursal,
+      fechaIngreso: e.fechaIngreso,
+      domicilio: e.domicilio,
+    };
+    // Los que vienen de la migración (antes eran usuarios) solo se completan, no se pisan.
+    const existente = await empleadosRepo.findOne({
+      where: [{ curp }, { numeroEmpleado: e.numeroEmpleado }],
+    });
+    if (existente) {
+      for (const [campo, valor] of Object.entries(datos)) {
+        const actual = existente[campo as keyof typeof datos];
+        const vacio = !actual || (campo === 'domicilio' && !(actual as { calle?: string }).calle);
+        if (vacio) Object.assign(existente, { [campo]: valor });
+      }
+      await empleadosRepo.save(existente);
+      continue;
+    }
+    const usuario = e.email ? await usuariosRepo.findOne({ where: { email: e.email } }) : null;
+    await empleadosRepo.save(
+      empleadosRepo.create({
+        ...datos,
+        numeroEmpleado: e.numeroEmpleado,
+        nombre: [e.curp.nombre, e.curp.apellidoPaterno, e.curp.apellidoMaterno].join(' '),
+        curp,
+        rfc: rfcDeCurp(curp, idx),
+        email: e.email,
+        usuarioId: usuario?.id ?? null,
+      }),
+    );
+  }
+  console.log(`Empleados listos (${empleadosDef.length}).`);
 
   const acreditadoCountExistente = await acreditadosRepo.count();
   if (acreditadoCountExistente > 0) {

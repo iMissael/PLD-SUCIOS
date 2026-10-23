@@ -3,9 +3,11 @@ import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Usuario } from './usuarios/entities/usuario.entity';
 import { Acreditado } from './acreditados/entities/acreditado.entity';
+import { Empleado } from './empleados/entities/empleado.entity';
 import { PersonaRelacionada } from './personas-relacionadas/entities/persona-relacionada.entity';
 import { UsuariosModule } from './usuarios/usuarios.module';
 import { AcreditadosModule } from './acreditados/acreditados.module';
+import { EmpleadosModule } from './empleados/empleados.module';
 import { PersonasRelacionadasModule } from './personas-relacionadas/personas-relacionadas.module';
 import { AuthModule } from './auth/auth.module';
 import { AppController } from './app.controller';
@@ -22,7 +24,7 @@ import { MIGRACIONES } from './migrations';
       username: process.env.DB_USER ?? 'postgres',
       password: process.env.DB_PASSWORD ?? 'postgrespassword',
       database: process.env.DB_NAME ?? 'socios_db',
-      entities: [Usuario, Acreditado, PersonaRelacionada],
+      entities: [Usuario, Empleado, Acreditado, PersonaRelacionada],
       // Nunca auto-sync (evita migraciones destructivas generadas automáticamente);
       // las migraciones escritas a mano se aplican al arrancar.
       synchronize: false,
@@ -30,6 +32,7 @@ import { MIGRACIONES } from './migrations';
       migrationsRun: true,
     }),
     UsuariosModule,
+    EmpleadosModule,
     AcreditadosModule,
     PersonasRelacionadasModule,
     AuthModule,
