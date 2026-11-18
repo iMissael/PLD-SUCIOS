@@ -43,6 +43,23 @@ export interface HistorialCrediticio {
   estatus: string;
 }
 
+export interface PerfilTransaccional {
+  disponibilidad: number;
+  moneda?: string;
+  numeroOperacionesMes: number;
+  periodicidad?: string;
+  formasPago: string[];
+  naturalezaCredito?: string;
+  tipoCredito?: string;
+  actividadEconomica?: string;
+  destinoRecursos?: string;
+  observacionesEjecutivo?: string;
+  terceroBeneficiario?: boolean;
+  tercerosBeneficiarios?: string;
+  terceroAportaRecursos?: boolean;
+  tercerosAportanRecursos?: string;
+}
+
 @Entity('acreditados')
 export class Acreditado {
   @PrimaryGeneratedColumn('uuid')
@@ -113,6 +130,9 @@ export class Acreditado {
 
   @Column({ name: 'historial_crediticio', type: 'jsonb', nullable: true })
   historialCrediticio?: HistorialCrediticio[];
+
+  @Column({ name: 'perfil_transaccional', type: 'jsonb', nullable: true })
+  perfilTransaccional?: PerfilTransaccional;
 
   @Column({ name: 'tiene_historial', default: false })
   tieneHistorial: boolean;

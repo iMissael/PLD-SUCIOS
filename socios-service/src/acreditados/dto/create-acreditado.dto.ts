@@ -25,6 +25,7 @@ import { CreditoSolicitadoDto } from './credito-solicitado.dto';
 import { DomicilioAcreditadoDto } from './domicilio-acreditado.dto';
 import { HistorialCrediticioDto } from './historial-crediticio.dto';
 import { OBLIGATORIO } from './obligatorio';
+import { PerfilTransaccionalDto } from './perfil-transaccional.dto';
 
 const mayusculas = Transform(({ value }) =>
   typeof value === 'string' ? value.trim().toUpperCase() : value,
@@ -183,6 +184,12 @@ export class CreateAcreditadoDto {
   @ValidateNested({ each: true })
   @Type(() => HistorialCrediticioDto)
   historialCrediticio?: HistorialCrediticioDto[];
+
+  // Opcional: lo declara el ejecutivo y la Matriz PLD lo usa en las alertas de perfil transaccional.
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PerfilTransaccionalDto)
+  perfilTransaccional?: PerfilTransaccionalDto;
 
   @IsOptional()
   @IsString()
