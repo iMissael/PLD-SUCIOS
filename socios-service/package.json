@@ -14,7 +14,9 @@
     "migration:run": "pnpm typeorm migration:run -d src/migrations/data-source.ts",
     "migration:revert": "pnpm typeorm migration:revert -d src/migrations/data-source.ts",
     "seed:admin": "ts-node -r tsconfig-paths/register src/seeds/seed-admin.ts",
-    "seed:data": "ts-node -r tsconfig-paths/register src/seeds/seed-data.ts"
+    "seed:data": "ts-node -r tsconfig-paths/register src/seeds/seed-data.ts",
+    "seed:caja": "ts-node -r tsconfig-paths/register src/seeds/seed-caja.ts",
+    "seed:seguimiento": "ts-node -r tsconfig-paths/register src/seeds/seed-seguimiento.ts"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.0",

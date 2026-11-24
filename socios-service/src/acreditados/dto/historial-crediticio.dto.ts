@@ -3,7 +3,6 @@ import {
   IsInt,
   IsNumber,
   IsString,
-  Max,
   Min,
 } from 'class-validator';
 
@@ -11,9 +10,9 @@ export class HistorialCrediticioDto {
   @IsString()
   referencia: string;
 
+  // Clave del producto de crédito (productos_credito.id); el servicio valida que exista.
   @IsInt()
   @Min(1)
-  @Max(3)
   tipoCreditoId: number;
 
   @IsNumber()

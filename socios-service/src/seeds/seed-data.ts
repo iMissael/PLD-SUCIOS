@@ -6,6 +6,7 @@ import { Empleado } from '../empleados/entities/empleado.entity';
 import {
   Acreditado,
   EstatusAcreditado,
+  HistorialCrediticio,
   NivelRiesgo,
   PerfilTransaccional,
   TipoPersona,
@@ -65,10 +66,16 @@ interface AcreditadoPrueba {
   entidad: string;
   credito: { tipoCreditoId: number; monto: number; origenRecursosId: number; destinoRecursosId: number; canalPagoId: number };
   perfilTransaccional?: PerfilTransaccional;
+  historial?: HistorialCrediticio[];
+}
+
+/** CURP de 17 caracteres más su dígito verificador. */
+function curpCon(curp17: string): string {
+  return curp17 + digitoVerificadorCurp(curp17);
 }
 
 function acreditadoPrueba(a: AcreditadoPrueba) {
-  const { escenario: _escenario, credito, localidadId, municipio, entidad, ...datos } = a;
+  const { escenario: _escenario, credito, localidadId, municipio, entidad, historial, ...datos } = a;
   return {
     apellidoPaterno: '',
     apellidoMaterno: '',
@@ -77,7 +84,8 @@ function acreditadoPrueba(a: AcreditadoPrueba) {
     paisNacimiento: 'MEXICO',
     ...datos,
     creditoSolicitado: { referencia: `CRED-${a.codigo}`, ...credito },
-    historialCrediticio: [],
+    historialCrediticio: historial ?? [],
+    ...(historial?.length ? { tieneHistorial: true } : {}),
     estatus: EstatusAcreditado.ACTIVO,
     domicilio: {
       localidadId,
@@ -201,6 +209,39 @@ const acreditadosAlertasInusuales = [
     localidadId: 105249, municipio: 'BENITO JUAREZ', entidad: 'CIUDAD DE MEXICO',
     credito: { tipoCreditoId: 3, monto: 3000000, origenRecursosId: 5, destinoRecursosId: 2, canalPagoId: 2 },
   }),
+  // Las operaciones que disparan estas alertas las manda `pnpm seed:seguimiento`.
+  acreditadoPrueba({
+    codigo: 'CLI-934', escenario: 'Seguimiento, una operacion igual o mayor a 300,000 pesos (regla 11): transferencia de 350,000 de persona fisica',
+    tipoPersona: TipoPersona.FISICA, nombre: 'RAMIRO', apellidoPaterno: 'ESCOBEDO', apellidoMaterno: 'LUGO',
+    rfc: 'EOLR810412TK7', curp: curpCon('EOLR810412HSPSGM0'), fechaNacimiento: '1981-04-12',
+    actividadEconomica: '6600002', fechaInicioActividad: '2007-05-01',
+    localidadId: 105249, municipio: 'BENITO JUAREZ', entidad: 'CIUDAD DE MEXICO',
+    credito: { tipoCreditoId: 3, monto: 1200000, origenRecursosId: 5, destinoRecursosId: 2, canalPagoId: 2 },
+  }),
+  acreditadoPrueba({
+    codigo: 'CLI-935', escenario: 'Seguimiento, operacion de 500 USD o mas en efectivo de persona fisica (regla 21): deposito de 650 USD',
+    tipoPersona: TipoPersona.FISICA, nombre: 'SILVIA', apellidoPaterno: 'GALINDO', apellidoMaterno: 'NAJERA',
+    rfc: 'GANS880923QM4', curp: curpCon('GANS880923MBCLJL0'), fechaNacimiento: '1988-09-23',
+    actividadEconomica: '6400006', fechaInicioActividad: '2015-03-01',
+    localidadId: 166401, municipio: 'ZAPOPAN', entidad: 'JALISCO',
+    credito: { tipoCreditoId: 2, monto: 85000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
+  }),
+  acreditadoPrueba({
+    codigo: 'CLI-936', escenario: 'Seguimiento, persona moral con efectivo equivalente a 500,000 pesos o mas (regla 22): deposito de 28,000 USD; la regla no admite pesos',
+    tipoPersona: TipoPersona.MORAL, nombre: 'COMERCIALIZADORA ALTIPLANO S.A. DE C.V.',
+    rfc: 'CAL100815PZ3', fechaNacimiento: '2010-08-15',
+    actividadEconomica: '6600002', fechaInicioActividad: '2010-08-15',
+    localidadId: 122322, municipio: 'LEON', entidad: 'GUANAJUATO',
+    credito: { tipoCreditoId: 3, monto: 2000000, origenRecursosId: 5, destinoRecursosId: 2, canalPagoId: 2 },
+  }),
+  acreditadoPrueba({
+    codigo: 'CLI-937', escenario: 'Seguimiento, operaciones fraccionadas en pesos que en el mes exceden 7,500 USD (regla 24): tres transferencias de 55,000 pesos',
+    tipoPersona: TipoPersona.FISICA, nombre: 'TOMAS', apellidoPaterno: 'ALDACO', apellidoMaterno: 'RIVERO',
+    rfc: 'AART770308HN2', curp: curpCon('AART770308HCHLVM0'), fechaNacimiento: '1977-03-08',
+    actividadEconomica: '8200008', fechaInicioActividad: '2009-09-01',
+    localidadId: 105249, municipio: 'BENITO JUAREZ', entidad: 'CIUDAD DE MEXICO',
+    credito: { tipoCreditoId: 2, monto: 400000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
+  }),
   // --- Perfil transaccional: el perfil declarado se registra en la Matriz PLD
   //     (POST /acreditados/{codigo}/perfil-transaccional); estos acreditados solo aportan la referencia. ---
   acreditadoPrueba({
@@ -247,6 +288,66 @@ const acreditadosAlertasInusuales = [
     localidadId: 166401, municipio: 'ZAPOPAN', entidad: 'JALISCO',
     credito: { tipoCreditoId: 2, monto: 80000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
     perfilTransaccional: { disponibilidad: 40000, moneda: 'MXN', numeroOperacionesMes: 4, periodicidad: 'MENSUAL', formasPago: ['E', 'T'], observacionesEjecutivo: 'Perfil de prueba' },
+  }),
+  // --- Perfil transaccional operado: pasados seis meses del perfil declarado, las alertas de perfil comparan contra
+  //     el promedio de lo que el acreditado pagó en el semestre. Para probarlo hay que registrar el perfil declarado
+  //     con fecha de hace más de seis meses y mandar abonos con fecha dentro de ese semestre. ---
+  acreditadoPrueba({
+    codigo: 'CLI-928', escenario: 'Perfil operado: el semestre promedia más que lo declarado y pasa a ser la base (declara 5,000 MXN al mes, 1 pago, E; paga unos 8,000 al mes)',
+    tipoPersona: TipoPersona.FISICA, nombre: 'MAURICIO', apellidoPaterno: 'REYES', apellidoMaterno: 'OCHOA',
+    rfc: 'REOM830615AB3', curp: curpCon('REOM830615HDFYCR0'), fechaNacimiento: '1983-06-15',
+    actividadEconomica: '6400006', fechaInicioActividad: '2011-02-01',
+    localidadId: 105249, municipio: 'BENITO JUAREZ', entidad: 'CIUDAD DE MEXICO',
+    credito: { tipoCreditoId: 2, monto: 100000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
+    perfilTransaccional: { disponibilidad: 5000, moneda: 'MXN', numeroOperacionesMes: 1, periodicidad: 'MENSUAL', formasPago: ['E'], observacionesEjecutivo: 'Perfil de prueba' },
+  }),
+  acreditadoPrueba({
+    codigo: 'CLI-929', escenario: 'Perfil operado: forma de pago distinta a la declarada (declara solo efectivo E; en el semestre paga por transferencia T, que deja de ser inusual)',
+    tipoPersona: TipoPersona.FISICA, nombre: 'GABRIELA', apellidoPaterno: 'NUÑEZ', apellidoMaterno: 'TORRES',
+    rfc: 'NUTG871102KL8', curp: curpCon('NUTG871102MJCXRB0'), fechaNacimiento: '1987-11-02',
+    actividadEconomica: '8200008', fechaInicioActividad: '2013-06-01',
+    localidadId: 166401, municipio: 'ZAPOPAN', entidad: 'JALISCO',
+    credito: { tipoCreditoId: 2, monto: 90000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
+    perfilTransaccional: { disponibilidad: 12000, moneda: 'MXN', numeroOperacionesMes: 2, periodicidad: 'MENSUAL', formasPago: ['E'], observacionesEjecutivo: 'Perfil de prueba' },
+  }),
+  acreditadoPrueba({
+    codigo: 'CLI-930', escenario: 'Perfil operado: semestre sin abonos; el operado se guarda vacío y se sigue comparando contra lo declarado (10,000 MXN al mes, 2 pagos, E/T)',
+    tipoPersona: TipoPersona.FISICA, nombre: 'HECTOR', apellidoPaterno: 'VARGAS', apellidoMaterno: 'LEDESMA',
+    rfc: 'VALH750220MN4', curp: curpCon('VALH750220HGTRDC0'), fechaNacimiento: '1975-02-20',
+    actividadEconomica: '6600002', fechaInicioActividad: '2006-04-01',
+    localidadId: 122322, municipio: 'LEON', entidad: 'GUANAJUATO',
+    credito: { tipoCreditoId: 3, monto: 250000, origenRecursosId: 5, destinoRecursosId: 2, canalPagoId: 2 },
+    perfilTransaccional: { disponibilidad: 10000, moneda: 'MXN', numeroOperacionesMes: 2, periodicidad: 'MENSUAL', formasPago: ['E', 'T'], observacionesEjecutivo: 'Perfil de prueba' },
+  }),
+  acreditadoPrueba({
+    codigo: 'CLI-931', escenario: 'Perfil operado en dólares (1,500 USD al mes, 1 pago, T); el promedio necesita tipo de cambio en las fechas del semestre',
+    tipoPersona: TipoPersona.FISICA, nombre: 'ALEJANDRA', apellidoPaterno: 'MEDINA', apellidoMaterno: 'CORTES',
+    rfc: 'MECA910809PQ2', curp: curpCon('MECA910809MDFDRL0'), fechaNacimiento: '1991-08-09',
+    actividadEconomica: '8400004', fechaInicioActividad: '2017-01-01',
+    localidadId: 105249, municipio: 'BENITO JUAREZ', entidad: 'CIUDAD DE MEXICO',
+    credito: { tipoCreditoId: 2, monto: 180000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
+    perfilTransaccional: { disponibilidad: 1500, moneda: 'USD', numeroOperacionesMes: 1, periodicidad: 'MENSUAL', formasPago: ['T'], observacionesEjecutivo: 'Perfil de prueba' },
+  }),
+  acreditadoPrueba({
+    codigo: 'CLI-932', escenario: 'Perfil operado de persona moral con periodicidad distinta (declara MENSUAL; paga cada quince días; 60,000 MXN al mes, 2 pagos, T)',
+    tipoPersona: TipoPersona.MORAL, nombre: 'DISTRIBUIDORA DEL BAJIO S.A. DE C.V.',
+    rfc: 'DBA050310RT7', fechaNacimiento: '2005-03-10',
+    actividadEconomica: '6600002', fechaInicioActividad: '2005-03-10',
+    localidadId: 122322, municipio: 'LEON', entidad: 'GUANAJUATO',
+    credito: { tipoCreditoId: 3, monto: 900000, origenRecursosId: 5, destinoRecursosId: 2, canalPagoId: 2 },
+    perfilTransaccional: { disponibilidad: 60000, moneda: 'MXN', numeroOperacionesMes: 2, periodicidad: 'MENSUAL', formasPago: ['T'], observacionesEjecutivo: 'Perfil de prueba' },
+  }),
+  acreditadoPrueba({
+    codigo: 'CLI-933', escenario: 'Perfil operado con historial: abona a un crédito del historial (CRED-CLI-933-H1) y no al solicitado; el tipo de crédito operado sale del crédito abonado (20,000 MXN al mes, 2 pagos, E/T)',
+    tipoPersona: TipoPersona.FISICA, nombre: 'OSCAR', apellidoPaterno: 'RIVAS', apellidoMaterno: 'PALOMINO',
+    rfc: 'RIPO801201UV9', curp: curpCon('RIPO801201HDFVLS0'), fechaNacimiento: '1980-12-01',
+    actividadEconomica: '8200008', fechaInicioActividad: '2009-10-01',
+    localidadId: 105249, municipio: 'BENITO JUAREZ', entidad: 'CIUDAD DE MEXICO',
+    credito: { tipoCreditoId: 2, monto: 120000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
+    historial: [
+      { referencia: 'CRED-CLI-933-H1', tipoCreditoId: 1, monto: 60000, fechaOtorgamiento: '2025-01-15', estatus: 'VIGENTE' },
+    ],
+    perfilTransaccional: { disponibilidad: 20000, moneda: 'MXN', numeroOperacionesMes: 2, periodicidad: 'MENSUAL', formasPago: ['E', 'T'], observacionesEjecutivo: 'Perfil de prueba' },
   }),
 ];
 

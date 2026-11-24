@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import SeccionAcreditados from '../components/SeccionAcreditados';
 import SeccionEmpleados from '../components/SeccionEmpleados';
+import SeccionProductosCredito from '../components/SeccionProductosCredito';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
@@ -41,6 +42,7 @@ export default function Home() {
   const pestanas = [
     ['acreditados', 'Acreditados'],
     ...(ROLES_EMPLEADOS.includes(rol) ? [['empleados', 'Empleados']] : []),
+    ...(ROLES_EMPLEADOS.includes(rol) ? [['productos', 'Productos de crédito']] : []),
   ];
 
   return (
@@ -94,6 +96,9 @@ export default function Home() {
           </div>
 
           {pestana === 'acreditados' && <SeccionAcreditados apiUrl={API_URL} token={sesion.token} />}
+          {pestana === 'productos' && (
+            <SeccionProductosCredito apiUrl={API_URL} token={sesion.token} puedeEditar={rol === 'ADMIN'} />
+          )}
           {pestana === 'empleados' && (
             <SeccionEmpleados apiUrl={API_URL} token={sesion.token} puedeEditar={rol === 'ADMIN'} />
           )}

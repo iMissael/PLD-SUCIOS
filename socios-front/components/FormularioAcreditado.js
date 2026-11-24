@@ -4,7 +4,6 @@ import {
   DESTINOS_RECURSOS,
   ESTATUS_CREDITO_ANTERIOR,
   ORIGENES_RECURSOS,
-  TIPOS_CREDITO,
 } from '../lib/catalogosPld';
 
 const TIPOS_PERSONA = [
@@ -141,7 +140,8 @@ function Opciones({ opciones }) {
   );
 }
 
-export default function FormularioAcreditado({ apiUrl, token, acreditado, onGuardado, onCancelar }) {
+// tiposCredito: productos de crédito como [clave, descripción] (los carga SeccionAcreditados).
+export default function FormularioAcreditado({ apiUrl, token, acreditado, tiposCredito = [], onGuardado, onCancelar }) {
   const esEdicion = !!acreditado;
   const [inicial] = useState(() => aFormulario(acreditado));
   const [f, setF] = useState(inicial);
@@ -332,7 +332,7 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, onGuar
           <input value={f.credito.referencia} onChange={setCredito('referencia')} style={estiloInput} required />
         </Campo>
         <Campo etiqueta="Tipo de crédito" obligatorio>
-          {select(f.credito.tipoCreditoId, setCredito('tipoCreditoId'), TIPOS_CREDITO, { required: true })}
+          {select(f.credito.tipoCreditoId, setCredito('tipoCreditoId'), tiposCredito, { required: true })}
         </Campo>
         <Campo etiqueta="Monto" obligatorio>
           <input
@@ -367,7 +367,7 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, onGuar
             <input value={h.referencia} onChange={setHistorial(i, 'referencia')} style={estiloInput} required />
           </Campo>
           <Campo etiqueta="Tipo de crédito" obligatorio>
-            {select(h.tipoCreditoId, setHistorial(i, 'tipoCreditoId'), TIPOS_CREDITO, { required: true })}
+            {select(h.tipoCreditoId, setHistorial(i, 'tipoCreditoId'), tiposCredito, { required: true })}
           </Campo>
           <Campo etiqueta="Monto" obligatorio>
             <input

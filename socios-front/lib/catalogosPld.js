@@ -1,11 +1,8 @@
 // Catálogos de la Matriz PLD (denuncias-app, db/changelog/changes/datos/*.csv).
 // Los ids deben coincidir con los de la Matriz, que es quien evalúa el crédito.
 
-export const TIPOS_CREDITO = [
-  [1, 'CREDINOMINA INTELIGENTE'],
-  [2, 'FRANQUIFONDO'],
-  [3, 'CREDIPLUS'],
-];
+// Los tipos de crédito son los productos de crédito de este servicio (/productos-credito):
+// ver lib/productosCredito.js.
 
 export const ORIGENES_RECURSOS = [
   [1, 'Otro'],

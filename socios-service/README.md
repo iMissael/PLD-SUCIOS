@@ -185,6 +185,29 @@ lee `id`, `nombre`, `rfc` y `activo`, que `/empleados` devuelve igual; el área 
 toma de `rol`, que aquí se llama `area`, así que hay que ajustar ese mapeo para no
 perderla.
 
+## Caja de prueba
+
+`/caja` simula la caja de la SOFOM: manda los movimientos a la Matriz PLD con el
+token de sistema del satélite (`POST {PLD_URL}/{PLD_TENANT_ID}/oauth/token`, scope
+`operaciones:write`). Se configura con `PLD_URL`, `PLD_TENANT_ID`, `PLD_CLIENT_ID`
+y `PLD_CLIENT_SECRET` (ver `.env.example`). Solo ADMIN.
+
+```bash
+# 1. Movimiento: toma del acreditado nombre, RFC, tipo de persona y crédito.
+POST /caja/movimientos
+{ "acreditadoId": "001-00270-02", "tipoMovimiento": "GARANTÍA LÍQUIDA",
+  "importe": 4000000, "moneda": "MXN", "formaPago": "E" }
+# → { folioOperacion, operacion, evaluacion: { requiereAutorizacion, alertas, ... } }
+
+# 2. Si requiereAutorizacion: la decisión de caja (empleados por id o número).
+POST /caja/movimientos/{folioOperacion}/autorizacion
+{ "estatus": "AUTORIZADO", "solicitanteId": "EMP-0001", "autorizanteId": "EMP-0002" }
+```
+
+`pnpm run seed:caja [codigoAcreditado]` manda tres movimientos (autorizado,
+rechazado y cancelado) del acreditado `001-00270-02` para la Revisión de Alertas
+de Autorización. Los folios son fijos, así que repetirlo no duplica nada.
+
 ## Migraciones
 
 Siguiendo la misma convención que en `denuncias-app`: migraciones manuales

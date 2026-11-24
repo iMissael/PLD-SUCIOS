@@ -1,15 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import FormularioAcreditado from './FormularioAcreditado';
 import {
   CANALES_PAGO,
   DESTINOS_RECURSOS,
   ORIGENES_RECURSOS,
-  TIPOS_CREDITO,
   nombreCatalogo,
 } from '../lib/catalogosPld';
+import { opcionesProductos, useProductosCredito } from '../lib/productosCredito';
 import { TablaDetalle, formatearDomicilio, formatearMonto, valorMostrable } from '../lib/formato';
 
-const CAMPOS_ACREDITADO = [
+const camposAcreditado = (tiposCredito) => [
   ['tipoPersona', 'Tipo de persona'],
   ['rfc', 'RFC'],
   ['curp', 'CURP'],
@@ -25,8 +25,8 @@ const CAMPOS_ACREDITADO = [
   ['actividadEconomica', 'Actividad económica'],
   ['fechaInicioActividad', 'Fecha de inicio de actividad'],
   ['domicilio', 'Domicilio', formatearDomicilio],
-  ['creditoSolicitado', 'Crédito solicitado', formatearCreditoSolicitado],
-  ['historialCrediticio', 'Historial crediticio', formatearHistorialCrediticio],
+  ['creditoSolicitado', 'Crédito solicitado', (c) => formatearCreditoSolicitado(c, tiposCredito)],
+  ['historialCrediticio', 'Historial crediticio', (h) => formatearHistorialCrediticio(h, tiposCredito)],
   ['telefono', 'Teléfono'],
   ['email', 'Email'],
   ['fechaAlta', 'Fecha de alta'],
@@ -37,24 +37,24 @@ const CAMPOS_ACREDITADO = [
   ['destinoRecursos', 'Destino de recursos'],
 ];
 
-function formatearCreditoSolicitado(c) {
+function formatearCreditoSolicitado(c, tiposCredito) {
   if (!c) return null;
   return [
     `Referencia: ${c.referencia}`,
     `Monto: ${formatearMonto(c.monto)}`,
-    `Tipo de crédito: ${nombreCatalogo(TIPOS_CREDITO, c.tipoCreditoId)}`,
+    `Tipo de crédito: ${nombreCatalogo(tiposCredito, c.tipoCreditoId)}`,
     `Origen de recursos: ${nombreCatalogo(ORIGENES_RECURSOS, c.origenRecursosId)}`,
     `Destino de recursos: ${nombreCatalogo(DESTINOS_RECURSOS, c.destinoRecursosId)}`,
     `Canal de pago: ${nombreCatalogo(CANALES_PAGO, c.canalPagoId)}`,
   ].join('\n');
 }
 
-function formatearHistorialCrediticio(historial) {
+function formatearHistorialCrediticio(historial, tiposCredito) {
   if (!historial || historial.length === 0) return null;
   return historial
     .map(
       (h) =>
-        `• ${h.referencia} — ${formatearMonto(h.monto)}, ${nombreCatalogo(TIPOS_CREDITO, h.tipoCreditoId)}, ` +
+        `• ${h.referencia} — ${formatearMonto(h.monto)}, ${nombreCatalogo(tiposCredito, h.tipoCreditoId)}, ` +
         `otorgado ${h.fechaOtorgamiento}, ${h.estatus}`,
     )
     .join('\n');
@@ -66,6 +66,9 @@ export default function SeccionAcreditados({ apiUrl, token }) {
   const [expandidoId, setExpandidoId] = useState(null);
   // null = solo listado; { acreditado: null } = alta; { acreditado } = edición.
   const [formulario, setFormulario] = useState(null);
+  const productos = useProductosCredito(apiUrl, token);
+  const tiposCredito = useMemo(() => opcionesProductos(productos), [productos]);
+  const campos = useMemo(() => camposAcreditado(tiposCredito), [tiposCredito]);
 
   async function cargarAcreditados() {
     const res = await fetch(`${apiUrl}/acreditados`, {
@@ -131,6 +134,7 @@ export default function SeccionAcreditados({ apiUrl, token }) {
           acreditado={formulario.acreditado}
           onGuardado={handleGuardado}
           onCancelar={() => setFormulario(null)}
+          tiposCredito={tiposCredito}
         />
       )}
 
@@ -189,7 +193,7 @@ export default function SeccionAcreditados({ apiUrl, token }) {
                     <div style={{ display: 'flex', gap: 32, padding: 12, flexWrap: 'wrap' }}>
                       <div style={{ minWidth: 320 }}>
                         <h3 style={{ marginTop: 0 }}>Datos completos del acreditado</h3>
-                        <TablaDetalle campos={CAMPOS_ACREDITADO} registro={s} />
+                        <TablaDetalle campos={campos} registro={s} />
                       </div>
 
                       <div style={{ minWidth: 320, flex: 1 }}>

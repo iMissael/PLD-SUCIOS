@@ -10,6 +10,7 @@ import { FindOptionsWhere, Repository } from 'typeorm';
 import { fechaNacimientoDeCurp } from '../common/curp/curp';
 import { Acreditado, TipoPersona } from './entities/acreditado.entity';
 import { CreateAcreditadoDto } from './dto/create-acreditado.dto';
+import { ProductosCreditoService } from '../productos-credito/productos-credito.service';
 import { UpdateAcreditadoDto } from './dto/update-acreditado.dto';
 
 /** Datos que la Matriz PLD necesita para evaluar: se piden en el alta y no se pueden vaciar después. */
@@ -29,6 +30,7 @@ export class AcreditadosService {
   constructor(
     @InjectRepository(Acreditado)
     private readonly acreditadosRepo: Repository<Acreditado>,
+    private readonly productosCredito: ProductosCreditoService,
   ) {}
 
   async create(dto: CreateAcreditadoDto): Promise<Acreditado> {
@@ -41,6 +43,7 @@ export class AcreditadosService {
         dto.tieneHistorial ?? (dto.historialCrediticio?.length ?? 0) > 0,
     });
     this.validarCurp(acreditado);
+    await this.validarTiposCredito(acreditado);
     return this.acreditadosRepo.save(acreditado);
   }
 
@@ -62,6 +65,7 @@ export class AcreditadosService {
     Object.assign(acreditado, dto);
     this.validarDatosEvaluacion(dto, acreditado);
     this.validarCurp(acreditado);
+    await this.validarTiposCredito(acreditado);
     return this.acreditadosRepo.save(acreditado);
   }
 
@@ -94,6 +98,19 @@ export class AcreditadosService {
       throw new BadRequestException(
         vaciados.map((campo) => `${campo} es obligatorio para la evaluación PLD`),
       );
+    }
+  }
+
+  /** El tipo de crédito del crédito solicitado y del historial es la clave de un producto de crédito. */
+  private async validarTiposCredito(acreditado: Acreditado): Promise<void> {
+    const claves = new Set<number>(
+      [acreditado.creditoSolicitado?.tipoCreditoId, ...(acreditado.historialCrediticio ?? []).map((h) => h.tipoCreditoId)]
+        .filter((clave): clave is number => typeof clave === 'number'),
+    );
+    for (const clave of claves) {
+      if (!(await this.productosCredito.existe(clave))) {
+        throw new BadRequestException(`tipoCreditoId ${clave} no corresponde a ningún producto de crédito`);
+      }
     }
   }
 
