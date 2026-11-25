@@ -68,19 +68,37 @@ export class PldCajaClient {
 
   constructor(private readonly config: ConfigPld) {}
 
+  /** Cliente de la SOFOM principal: la primera de PLD_TENANT_ID. */
   static desdeEntorno(): PldCajaClient {
+    return PldCajaClient.todosDesdeEntorno()[0];
+  }
+
+  /**
+   * Un cliente por SOFOM de PLD_TENANT_ID (separadas por comas): en pruebas, el mismo movimiento se manda a varias
+   * SOFOMs para que cada una genere y muestre sus propias alertas. La primera es la principal.
+   */
+  static todosDesdeEntorno(): PldCajaClient[] {
     const faltantes = ['PLD_URL', 'PLD_TENANT_ID', 'PLD_CLIENT_ID', 'PLD_CLIENT_SECRET'].filter(
       (k) => !process.env[k],
     );
     if (faltantes.length > 0) {
       throw new Error(`Faltan variables de entorno para la Matriz PLD: ${faltantes.join(', ')}`);
     }
-    return new PldCajaClient({
-      url: process.env.PLD_URL!.replace(/\/+$/, ''),
-      tenantId: process.env.PLD_TENANT_ID!,
-      clientId: process.env.PLD_CLIENT_ID!,
-      clientSecret: process.env.PLD_CLIENT_SECRET!,
-    });
+    const tenants = [...new Set(process.env.PLD_TENANT_ID!.split(',').map((t) => t.trim()).filter(Boolean))];
+    if (tenants.length === 0) throw new Error('PLD_TENANT_ID no trae ninguna SOFOM');
+    return tenants.map(
+      (tenantId) =>
+        new PldCajaClient({
+          url: process.env.PLD_URL!.replace(/\/+$/, ''),
+          tenantId,
+          clientId: process.env.PLD_CLIENT_ID!,
+          clientSecret: process.env.PLD_CLIENT_SECRET!,
+        }),
+    );
+  }
+
+  get tenantId(): string {
+    return this.config.tenantId;
   }
 
   evaluar(operacion: OperacionPld): Promise<EvaluacionPld> {

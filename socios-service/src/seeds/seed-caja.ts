@@ -13,6 +13,7 @@ config();
  * Manda a la Matriz PLD tres movimientos de caja que piden autorización (autorizado, rechazado y cancelado)
  * para probar la Revisión de Alertas de Autorización. Los folios son fijos: volver a correrlo no duplica nada.
  * Uso: pnpm run seed:caja [codigoAcreditado]   (por omisión 001-00270-02)
+ * Con varias SOFOMs en PLD_TENANT_ID (separadas por comas), manda los movimientos a cada una.
  */
 const ACREDITADO = process.argv[2] ?? '001-00270-02';
 const SOLICITANTE = 'EMP-0001';
@@ -43,28 +44,30 @@ async function run() {
     const autorizante = await empleados.findOneBy({ numeroEmpleado: AUTORIZANTE });
     if (!solicitante || !autorizante) throw new Error(`Faltan los empleados ${SOLICITANTE} y ${AUTORIZANTE}`);
 
-    const pld = PldCajaClient.desdeEntorno();
-    for (const caso of CASOS) {
-      const evaluacion = await pld.evaluar(
-        operacionPld(acreditado, {
-          folioOperacion: caso.folio,
-          tipoMovimiento: caso.tipoMovimiento,
-          importe: caso.importe,
-          moneda: 'MXN',
-          formaPago: 'E',
-        }),
-      );
-      try {
-        await pld.registrarAutorizacion(
-          caso.folio,
-          autorizacionPld(caso.estatus, solicitante, caso.estatus === 'CANCELADO' ? solicitante : autorizante),
+    for (const pld of PldCajaClient.todosDesdeEntorno()) {
+      console.log(`SOFOM ${pld.tenantId}`);
+      for (const caso of CASOS) {
+        const evaluacion = await pld.evaluar(
+          operacionPld(acreditado, {
+            folioOperacion: caso.folio,
+            tipoMovimiento: caso.tipoMovimiento,
+            importe: caso.importe,
+            moneda: 'MXN',
+            formaPago: 'E',
+          }),
         );
-        console.log(`${caso.folio}: ${caso.estatus} (requiereAutorizacion=${evaluacion.requiereAutorizacion})`);
-      } catch (e) {
-        if (e instanceof ErrorPld && e.status === 409) {
-          console.log(`${caso.folio}: ya estaba registrado`);
-        } else {
-          throw e;
+        try {
+          await pld.registrarAutorizacion(
+            caso.folio,
+            autorizacionPld(caso.estatus, solicitante, caso.estatus === 'CANCELADO' ? solicitante : autorizante),
+          );
+          console.log(`${caso.folio}: ${caso.estatus} (requiereAutorizacion=${evaluacion.requiereAutorizacion})`);
+        } catch (e) {
+          if (e instanceof ErrorPld && e.status === 409) {
+            console.log(`${caso.folio}: ya estaba registrado`);
+          } else {
+            throw e;
+          }
         }
       }
     }

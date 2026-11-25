@@ -105,7 +105,7 @@ async function run() {
     entities: [Usuario, Empleado, Acreditado, PersonaRelacionada],
   });
   await dataSource.initialize();
-  const pld = PldCajaClient.desdeEntorno();
+  const sofoms = PldCajaClient.todosDesdeEntorno();
   let fallidos = 0;
   try {
     for (const caso of casos) {
@@ -116,14 +116,17 @@ async function run() {
         continue;
       }
       console.log(`\n${caso.acreditado} · regla ${caso.regla}`);
-      for (const movimiento of caso.movimientos) {
-        try {
-          const evaluacion = await pld.evaluar(operacionPld(acreditado, { ...movimiento, fecha: hoy }));
-          const alertas = evaluacion.alertas.map((a) => `#${a.folio} ${a.descripcion ?? ''}`.trim());
-          console.log(`  ${movimiento.folioOperacion}: ${alertas.length ? alertas.join(' | ') : 'sin alertas'}`);
-        } catch (e) {
-          fallidos++;
-          console.log(`  ${movimiento.folioOperacion}: ERROR ${e instanceof Error ? e.message : String(e)}`);
+      for (const pld of sofoms) {
+        if (sofoms.length > 1) console.log(`  SOFOM ${pld.tenantId}`);
+        for (const movimiento of caso.movimientos) {
+          try {
+            const evaluacion = await pld.evaluar(operacionPld(acreditado, { ...movimiento, fecha: hoy }));
+            const alertas = evaluacion.alertas.map((a) => `#${a.folio} ${a.descripcion ?? ''}`.trim());
+            console.log(`    ${movimiento.folioOperacion}: ${alertas.length ? alertas.join(' | ') : 'sin alertas'}`);
+          } catch (e) {
+            fallidos++;
+            console.log(`    ${movimiento.folioOperacion}: ERROR ${e instanceof Error ? e.message : String(e)}`);
+          }
         }
       }
     }

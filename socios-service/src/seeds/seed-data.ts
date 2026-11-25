@@ -1,5 +1,5 @@
 import { config } from 'dotenv';
-import { DataSource } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { Usuario, RolUsuario } from '../usuarios/entities/usuario.entity';
 import { Empleado } from '../empleados/entities/empleado.entity';
@@ -37,9 +37,41 @@ function rfcDeCurp(curp: string, idx: number): string {
   return `${curp.slice(0, 10)}XX${idx % 10}`;
 }
 
+/** RFC de persona física con formato válido: 4 letras, fecha AAMMDD real y homoclave. */
 function fakeRfc(nombre: string, apellido: string, idx: number): string {
-  const letras = (nombre[0] + apellido[0] + apellido[1]).toUpperCase();
-  return `${letras}${String(800000 + idx).padStart(6, '0')}XX${idx % 10}`;
+  const letras = sinAcentosRfc(apellido.slice(0, 2) + nombre.slice(0, 2)).padEnd(4, 'X');
+  const fecha = `8${idx % 10}${String((idx % 12) + 1).padStart(2, '0')}${String((idx % 28) + 1).padStart(2, '0')}`;
+  return `${letras}${fecha}${homoclave(idx)}`;
+}
+
+/** RFC de persona moral con formato válido: 3 letras, fecha AAMMDD real y homoclave. */
+function rfcMoral(razonSocial: string, idx: number): string {
+  const letras = sinAcentosRfc(razonSocial).slice(0, 3).padEnd(3, 'X');
+  const fecha = `0${idx % 10}${String((idx % 12) + 1).padStart(2, '0')}${String((idx % 28) + 1).padStart(2, '0')}`;
+  return `${letras}${fecha}${homoclave(idx)}`;
+}
+
+function sinAcentosRfc(texto: string): string {
+  return texto.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-ZÑ&]/g, '');
+}
+
+function homoclave(idx: number): string {
+  const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  return `${letras[idx % letras.length]}${letras[(idx * 7) % letras.length]}${idx % 10}`;
+}
+
+const PATRON_RFC_FISICA = /^[A-ZÑ&]{4}\d{6}[A-Z0-9]{3}$/;
+const PATRON_RFC_MORAL = /^[A-ZÑ&]{3}\d{6}[A-Z0-9]{3}$/;
+
+/** Código postal de la cabecera de cada entidad (para el domicilio de los acreditados de prueba). */
+const CP_POR_ENTIDAD_PRUEBA: Record<string, string> = {
+  'CIUDAD DE MEXICO': '03100', JALISCO: '45100', 'NUEVO LEON': '66220', PUEBLA: '72000', GUANAJUATO: '37000',
+  YUCATAN: '97000', SONORA: '83000', CHIAPAS: '29000', QUERETARO: '76000', VERACRUZ: '91000',
+};
+
+/** Teléfono de 10 dígitos que sale del código del acreditado: CLI-910 → 5590000910. */
+function telefonoDePrueba(codigo: string): string {
+  return `55${String(90000000 + Number(codigo.replace(/\D/g, '')) % 10000000).slice(0, 8)}`;
 }
 
 /**
@@ -87,11 +119,14 @@ function acreditadoPrueba(a: AcreditadoPrueba) {
     historialCrediticio: historial ?? [],
     ...(historial?.length ? { tieneHistorial: true } : {}),
     estatus: EstatusAcreditado.ACTIVO,
+    telefono: telefonoDePrueba(a.codigo),
+    email: `${a.codigo.toLowerCase()}@correo-prueba.com`,
     domicilio: {
       localidadId,
       calle: 'AVENIDA JUAREZ',
       numeroExterior: String(100 + Number(a.codigo.slice(-2))),
       colonia: 'CENTRO',
+      codigoPostal: CP_POR_ENTIDAD_PRUEBA[entidad],
       municipio,
       entidad,
       pais: 'MEXICO',
@@ -99,8 +134,15 @@ function acreditadoPrueba(a: AcreditadoPrueba) {
   };
 }
 
-const acreditadosAlertasInusuales = [
-  // --- Listas bloqueadas (regla 15, razón XIII) ---
+// =====================================================================================================================
+// Acreditados para probar las alertas de la Matriz PLD, separados por tipo de alerta. Cada uno está pensado para una
+// regla (ver `escenario`; el número es el id de la regla en Configuración de alertas de la SOFOM). Casi todas se
+// disparan al mandar operaciones de caja con su referencia; las de listas y país, al confirmar la coincidencia del
+// escaneo. Las Internas Preocupantes (IP) se capturan a mano sobre empleados (EMP-0001 a EMP-0005), no sobre acreditados.
+// =====================================================================================================================
+
+/** INUSUALES (I) · Listas bloqueadas (regla 15, fracción XIII): coinciden con las personas de public.persona_bloqueada. */
+const inusualesListasBloqueadas = [
   acreditadoPrueba({
     codigo: 'CLI-910', escenario: 'Lista bloqueada SAT: coincide exacto (RFC/CURP) con FELICIANA CANTÓN AMAYA',
     tipoPersona: TipoPersona.FISICA, nombre: 'FELICIANA', apellidoPaterno: 'CANTÓN', apellidoMaterno: 'AMAYA',
@@ -142,7 +184,10 @@ const acreditadosAlertasInusuales = [
     localidadId: 105249, municipio: 'BENITO JUAREZ', entidad: 'CIUDAD DE MEXICO',
     credito: { tipoCreditoId: 1, monto: 60000, origenRecursosId: 4, destinoRecursosId: 3, canalPagoId: 1 },
   }),
-  // --- Montos (no están en listas): las alertas salen por el importe y la forma de pago ---
+];
+
+/** INUSUALES (I) · Montos: efectivo (reglas 5, 6 y 7, hoy inactivas), fraccionadas en USD (3) y sucursales (16). */
+const inusualesMontos = [
   acreditadoPrueba({
     codigo: 'CLI-915', escenario: 'Efectivo: depósitos de 300 mil y 500 mil pesos (reglas 5 y 7) y USD 500 en un movimiento (regla 6)',
     tipoPersona: TipoPersona.FISICA, nombre: 'ALBERTO', apellidoPaterno: 'MÁRQUEZ', apellidoMaterno: 'SOLÍS',
@@ -159,6 +204,13 @@ const acreditadosAlertasInusuales = [
     localidadId: 122322, municipio: 'LEON', entidad: 'GUANAJUATO',
     credito: { tipoCreditoId: 2, monto: 1500000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
   }),
+];
+
+/**
+ * INUSUALES (I) · País: régimen fiscal preferente (17) y sin medidas GAFI (18). Las de operación llevan el país en la
+ * operación de caja; la de nacionalidad sale al confirmar la coincidencia de país del escaneo (ver también CLI-913).
+ */
+const inusualesPais = [
   acreditadoPrueba({
     codigo: 'CLI-917', escenario: 'Persona moral: operaciones grandes en efectivo y con país de régimen fiscal preferente (regla 17)',
     tipoPersona: TipoPersona.MORAL, nombre: 'IMPORTADORA DEL PACÍFICO S.A. DE C.V.',
@@ -184,66 +236,10 @@ const acreditadosAlertasInusuales = [
     localidadId: 71327, municipio: 'TUXTLA GUTIERREZ', entidad: 'CHIAPAS',
     credito: { tipoCreditoId: 1, monto: 15000, origenRecursosId: 4, destinoRecursosId: 4, canalPagoId: 3 },
   }),
-  // --- Alertas de seguimiento (tipo S): las dispara la operación de caja que llega con su referencia ---
-  acreditadoPrueba({
-    codigo: 'CLI-920', escenario: 'Seguimiento, liquidación anticipada 35% (regla 28): abono que liquida el crédito con 8 de 20 cuotas pagadas (40%)',
-    tipoPersona: TipoPersona.FISICA, nombre: 'GUSTAVO', apellidoPaterno: 'NAVARRO', apellidoMaterno: 'LEAL',
-    rfc: 'NALG790218RT4', curp: 'NALG790218HJCVLS06', fechaNacimiento: '1979-02-18',
-    actividadEconomica: '6400006', fechaInicioActividad: '2011-06-01',
-    localidadId: 166401, municipio: 'ZAPOPAN', entidad: 'JALISCO',
-    credito: { tipoCreditoId: 2, monto: 200000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
-  }),
-  acreditadoPrueba({
-    codigo: 'CLI-921', escenario: 'Seguimiento, liquidación anticipada 50% (regla 29): abono que liquida el crédito con 12 de 20 cuotas pagadas (60%)',
-    tipoPersona: TipoPersona.FISICA, nombre: 'MARTHA', apellidoPaterno: 'OROZCO', apellidoMaterno: 'FUENTES',
-    rfc: 'OOFM830625LK9', curp: 'OOFM830625MGTRNR05', fechaNacimiento: '1983-06-25',
-    actividadEconomica: '8200008', fechaInicioActividad: '2013-02-01',
-    localidadId: 122322, municipio: 'LEON', entidad: 'GUANAJUATO',
-    credito: { tipoCreditoId: 2, monto: 350000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
-  }),
-  acreditadoPrueba({
-    codigo: 'CLI-922', escenario: 'Seguimiento, acumulación (regla 23) de 1,000,000 en el mes con cualquier forma de pago y depósitos en efectivo que exceden 1,000,000 (regla 10)',
-    tipoPersona: TipoPersona.FISICA, nombre: 'ENRIQUE', apellidoPaterno: 'CAMACHO', apellidoMaterno: 'DURÁN',
-    rfc: 'CADE760930QW3', curp: 'CADE760930HDFMRN08', fechaNacimiento: '1976-09-30',
-    actividadEconomica: '6600002', fechaInicioActividad: '2005-08-01',
-    localidadId: 105249, municipio: 'BENITO JUAREZ', entidad: 'CIUDAD DE MEXICO',
-    credito: { tipoCreditoId: 3, monto: 3000000, origenRecursosId: 5, destinoRecursosId: 2, canalPagoId: 2 },
-  }),
-  // Las operaciones que disparan estas alertas las manda `pnpm seed:seguimiento`.
-  acreditadoPrueba({
-    codigo: 'CLI-934', escenario: 'Seguimiento, una operacion igual o mayor a 300,000 pesos (regla 11): transferencia de 350,000 de persona fisica',
-    tipoPersona: TipoPersona.FISICA, nombre: 'RAMIRO', apellidoPaterno: 'ESCOBEDO', apellidoMaterno: 'LUGO',
-    rfc: 'EOLR810412TK7', curp: curpCon('EOLR810412HSPSGM0'), fechaNacimiento: '1981-04-12',
-    actividadEconomica: '6600002', fechaInicioActividad: '2007-05-01',
-    localidadId: 105249, municipio: 'BENITO JUAREZ', entidad: 'CIUDAD DE MEXICO',
-    credito: { tipoCreditoId: 3, monto: 1200000, origenRecursosId: 5, destinoRecursosId: 2, canalPagoId: 2 },
-  }),
-  acreditadoPrueba({
-    codigo: 'CLI-935', escenario: 'Seguimiento, operacion de 500 USD o mas en efectivo de persona fisica (regla 21): deposito de 650 USD',
-    tipoPersona: TipoPersona.FISICA, nombre: 'SILVIA', apellidoPaterno: 'GALINDO', apellidoMaterno: 'NAJERA',
-    rfc: 'GANS880923QM4', curp: curpCon('GANS880923MBCLJL0'), fechaNacimiento: '1988-09-23',
-    actividadEconomica: '6400006', fechaInicioActividad: '2015-03-01',
-    localidadId: 166401, municipio: 'ZAPOPAN', entidad: 'JALISCO',
-    credito: { tipoCreditoId: 2, monto: 85000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
-  }),
-  acreditadoPrueba({
-    codigo: 'CLI-936', escenario: 'Seguimiento, persona moral con efectivo equivalente a 500,000 pesos o mas (regla 22): deposito de 28,000 USD; la regla no admite pesos',
-    tipoPersona: TipoPersona.MORAL, nombre: 'COMERCIALIZADORA ALTIPLANO S.A. DE C.V.',
-    rfc: 'CAL100815PZ3', fechaNacimiento: '2010-08-15',
-    actividadEconomica: '6600002', fechaInicioActividad: '2010-08-15',
-    localidadId: 122322, municipio: 'LEON', entidad: 'GUANAJUATO',
-    credito: { tipoCreditoId: 3, monto: 2000000, origenRecursosId: 5, destinoRecursosId: 2, canalPagoId: 2 },
-  }),
-  acreditadoPrueba({
-    codigo: 'CLI-937', escenario: 'Seguimiento, operaciones fraccionadas en pesos que en el mes exceden 7,500 USD (regla 24): tres transferencias de 55,000 pesos',
-    tipoPersona: TipoPersona.FISICA, nombre: 'TOMAS', apellidoPaterno: 'ALDACO', apellidoMaterno: 'RIVERO',
-    rfc: 'AART770308HN2', curp: curpCon('AART770308HCHLVM0'), fechaNacimiento: '1977-03-08',
-    actividadEconomica: '8200008', fechaInicioActividad: '2009-09-01',
-    localidadId: 105249, municipio: 'BENITO JUAREZ', entidad: 'CIUDAD DE MEXICO',
-    credito: { tipoCreditoId: 2, monto: 400000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
-  }),
-  // --- Perfil transaccional: el perfil declarado se registra en la Matriz PLD
-  //     (POST /acreditados/{codigo}/perfil-transaccional); estos acreditados solo aportan la referencia. ---
+];
+
+/** INUSUALES (I) · Perfil transaccional declarado (reglas 1, 2, 12 y 13). */
+const inusualesPerfil = [
   acreditadoPrueba({
     codigo: 'CLI-923', escenario: 'Perfil transaccional: abono único mayor a la disponibilidad declarada (perfil: 10,000 MXN al mes, 2 pagos, E/T)',
     tipoPersona: TipoPersona.FISICA, nombre: 'ADRIANA', apellidoPaterno: 'SALGADO', apellidoMaterno: 'PINEDA',
@@ -289,9 +285,14 @@ const acreditadosAlertasInusuales = [
     credito: { tipoCreditoId: 2, monto: 80000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
     perfilTransaccional: { disponibilidad: 40000, moneda: 'MXN', numeroOperacionesMes: 4, periodicidad: 'MENSUAL', formasPago: ['E', 'T'], observacionesEjecutivo: 'Perfil de prueba' },
   }),
-  // --- Perfil transaccional operado: pasados seis meses del perfil declarado, las alertas de perfil comparan contra
-  //     el promedio de lo que el acreditado pagó en el semestre. Para probarlo hay que registrar el perfil declarado
-  //     con fecha de hace más de seis meses y mandar abonos con fecha dentro de ese semestre. ---
+];
+
+/**
+ * INUSUALES (I) · Perfil transaccional operado: pasados seis meses del perfil declarado, las alertas de perfil comparan
+ * contra el promedio del semestre. Hay que registrar el perfil declarado con fecha de hace más de seis meses y mandar
+ * abonos con fecha dentro de ese semestre.
+ */
+const inusualesPerfilOperado = [
   acreditadoPrueba({
     codigo: 'CLI-928', escenario: 'Perfil operado: el semestre promedia más que lo declarado y pasa a ser la base (declara 5,000 MXN al mes, 1 pago, E; paga unos 8,000 al mes)',
     tipoPersona: TipoPersona.FISICA, nombre: 'MAURICIO', apellidoPaterno: 'REYES', apellidoMaterno: 'OCHOA',
@@ -349,6 +350,159 @@ const acreditadosAlertasInusuales = [
     ],
     perfilTransaccional: { disponibilidad: 20000, moneda: 'MXN', numeroOperacionesMes: 2, periodicidad: 'MENSUAL', formasPago: ['E', 'T'], observacionesEjecutivo: 'Perfil de prueba' },
   }),
+];
+
+/** INUSUALES (I) · Personas que comparten lazos (regla 20); sus personas relacionadas están en `relacionadosDePrueba`. */
+const inusualesLazos = [
+  acreditadoPrueba({
+    codigo: 'CLI-938', escenario: 'Lazos con personal de la SOFOM (regla 20): su aval es ROSA DÍAZ HERRERA, cajera (EMP-0005); cualquier abono dispara la alerta',
+    tipoPersona: TipoPersona.FISICA, nombre: 'JULIAN', apellidoPaterno: 'PACHECO', apellidoMaterno: 'ROSAS',
+    rfc: 'PARJ840517KM3', curp: curpCon('PARJ840517HDFCSL0'), fechaNacimiento: '1984-05-17',
+    actividadEconomica: '6400006', fechaInicioActividad: '2010-02-01',
+    localidadId: 105249, municipio: 'BENITO JUAREZ', entidad: 'CIUDAD DE MEXICO',
+    credito: { tipoCreditoId: 2, monto: 95000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
+  }),
+  acreditadoPrueba({
+    codigo: 'CLI-939', escenario: 'Lazos entre acreditados (regla 20): declara como aval a ERNESTO VILLA MORAN (CLI-940); la alerta sale cuando los dos operan en el mes',
+    tipoPersona: TipoPersona.FISICA, nombre: 'BEATRIZ', apellidoPaterno: 'OLVERA', apellidoMaterno: 'CANO',
+    rfc: 'OECB791108P27', curp: curpCon('OECB791108MJCLNT0'), fechaNacimiento: '1979-11-08',
+    actividadEconomica: '8200008', fechaInicioActividad: '2012-08-01',
+    localidadId: 166401, municipio: 'ZAPOPAN', entidad: 'JALISCO',
+    credito: { tipoCreditoId: 2, monto: 110000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
+  }),
+  acreditadoPrueba({
+    codigo: 'CLI-940', escenario: 'Lazos entre acreditados (regla 20): CLI-939 lo declaró como aval; abonar con los dos en el mismo mes',
+    tipoPersona: TipoPersona.FISICA, nombre: 'ERNESTO', apellidoPaterno: 'VILLA', apellidoMaterno: 'MORAN',
+    rfc: 'VIME770214Q58', curp: curpCon('VIME770214HGTLRR0'), fechaNacimiento: '1977-02-14',
+    actividadEconomica: '6600002', fechaInicioActividad: '2006-05-01',
+    localidadId: 122322, municipio: 'LEON', entidad: 'GUANAJUATO',
+    credito: { tipoCreditoId: 3, monto: 300000, origenRecursosId: 5, destinoRecursosId: 2, canalPagoId: 2 },
+  }),
+];
+
+/** RELEVANTES (R) · Una operación en efectivo de más de 7,500 USD (regla 4). */
+const relevantes = [
+  acreditadoPrueba({
+    codigo: 'CLI-941', escenario: 'Relevante en un solo movimiento (regla 4): depósito en efectivo de 8,000 USD (más de 7,500 USD); necesita tipo de cambio del día',
+    tipoPersona: TipoPersona.FISICA, nombre: 'FRANCISCO', apellidoPaterno: 'IBARRA', apellidoMaterno: 'SOTO',
+    rfc: 'IASF810730D91', curp: curpCon('IASF810730HNLBTR0'), fechaNacimiento: '1981-07-30',
+    actividadEconomica: '6600002', fechaInicioActividad: '2008-09-01',
+    localidadId: 201945, municipio: 'SAN PEDRO GARZA GARCIA', entidad: 'NUEVO LEON',
+    credito: { tipoCreditoId: 3, monto: 600000, origenRecursosId: 5, destinoRecursosId: 2, canalPagoId: 2 },
+  }),
+];
+
+/**
+ * SEGUIMIENTO (S): las operaciones las manda `pnpm seed:seguimiento`. La regla 14 (cambio de grado de riesgo) no sale
+ * con operaciones: la genera la Matriz cuando el oficial confirma una coincidencia en lista negra (Quién es Quién).
+ */
+const seguimiento = [
+  acreditadoPrueba({
+    codigo: 'CLI-920', escenario: 'Seguimiento, liquidación anticipada 35% (regla 28): abono que liquida el crédito con 8 de 20 cuotas pagadas (40%)',
+    tipoPersona: TipoPersona.FISICA, nombre: 'GUSTAVO', apellidoPaterno: 'NAVARRO', apellidoMaterno: 'LEAL',
+    rfc: 'NALG790218RT4', curp: 'NALG790218HJCVLS06', fechaNacimiento: '1979-02-18',
+    actividadEconomica: '6400006', fechaInicioActividad: '2011-06-01',
+    localidadId: 166401, municipio: 'ZAPOPAN', entidad: 'JALISCO',
+    credito: { tipoCreditoId: 2, monto: 200000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
+  }),
+  acreditadoPrueba({
+    codigo: 'CLI-921', escenario: 'Seguimiento, liquidación anticipada 50% (regla 29): abono que liquida el crédito con 12 de 20 cuotas pagadas (60%)',
+    tipoPersona: TipoPersona.FISICA, nombre: 'MARTHA', apellidoPaterno: 'OROZCO', apellidoMaterno: 'FUENTES',
+    rfc: 'OOFM830625LK9', curp: 'OOFM830625MGTRNR05', fechaNacimiento: '1983-06-25',
+    actividadEconomica: '8200008', fechaInicioActividad: '2013-02-01',
+    localidadId: 122322, municipio: 'LEON', entidad: 'GUANAJUATO',
+    credito: { tipoCreditoId: 2, monto: 350000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
+  }),
+  acreditadoPrueba({
+    codigo: 'CLI-922', escenario: 'Seguimiento, acumulación (regla 23) de 1,000,000 en el mes con cualquier forma de pago y depósitos en efectivo que exceden 1,000,000 (regla 10)',
+    tipoPersona: TipoPersona.FISICA, nombre: 'ENRIQUE', apellidoPaterno: 'CAMACHO', apellidoMaterno: 'DURÁN',
+    rfc: 'CADE760930QW3', curp: 'CADE760930HDFMRN08', fechaNacimiento: '1976-09-30',
+    actividadEconomica: '6600002', fechaInicioActividad: '2005-08-01',
+    localidadId: 105249, municipio: 'BENITO JUAREZ', entidad: 'CIUDAD DE MEXICO',
+    credito: { tipoCreditoId: 3, monto: 3000000, origenRecursosId: 5, destinoRecursosId: 2, canalPagoId: 2 },
+  }),
+  acreditadoPrueba({
+    codigo: 'CLI-934', escenario: 'Seguimiento, una operacion igual o mayor a 300,000 pesos (regla 11): transferencia de 350,000 de persona fisica',
+    tipoPersona: TipoPersona.FISICA, nombre: 'RAMIRO', apellidoPaterno: 'ESCOBEDO', apellidoMaterno: 'LUGO',
+    rfc: 'EOLR810412TK7', curp: curpCon('EOLR810412HSPSGM0'), fechaNacimiento: '1981-04-12',
+    actividadEconomica: '6600002', fechaInicioActividad: '2007-05-01',
+    localidadId: 105249, municipio: 'BENITO JUAREZ', entidad: 'CIUDAD DE MEXICO',
+    credito: { tipoCreditoId: 3, monto: 1200000, origenRecursosId: 5, destinoRecursosId: 2, canalPagoId: 2 },
+  }),
+  acreditadoPrueba({
+    codigo: 'CLI-935', escenario: 'Seguimiento, operacion de 500 USD o mas en efectivo de persona fisica (regla 21): deposito de 650 USD',
+    tipoPersona: TipoPersona.FISICA, nombre: 'SILVIA', apellidoPaterno: 'GALINDO', apellidoMaterno: 'NAJERA',
+    rfc: 'GANS880923QM4', curp: curpCon('GANS880923MBCLJL0'), fechaNacimiento: '1988-09-23',
+    actividadEconomica: '6400006', fechaInicioActividad: '2015-03-01',
+    localidadId: 166401, municipio: 'ZAPOPAN', entidad: 'JALISCO',
+    credito: { tipoCreditoId: 2, monto: 85000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
+  }),
+  acreditadoPrueba({
+    codigo: 'CLI-936', escenario: 'Seguimiento, persona moral con efectivo equivalente a 500,000 pesos o mas (regla 22): deposito de 28,000 USD; la regla no admite pesos',
+    tipoPersona: TipoPersona.MORAL, nombre: 'COMERCIALIZADORA ALTIPLANO S.A. DE C.V.',
+    rfc: 'CAL100815PZ3', fechaNacimiento: '2010-08-15',
+    actividadEconomica: '6600002', fechaInicioActividad: '2010-08-15',
+    localidadId: 122322, municipio: 'LEON', entidad: 'GUANAJUATO',
+    credito: { tipoCreditoId: 3, monto: 2000000, origenRecursosId: 5, destinoRecursosId: 2, canalPagoId: 2 },
+  }),
+  acreditadoPrueba({
+    codigo: 'CLI-937', escenario: 'Seguimiento, operaciones fraccionadas en pesos que en el mes exceden 7,500 USD (regla 24): tres transferencias de 55,000 pesos',
+    tipoPersona: TipoPersona.FISICA, nombre: 'TOMAS', apellidoPaterno: 'ALDACO', apellidoMaterno: 'RIVERO',
+    rfc: 'AART770308HN2', curp: curpCon('AART770308HCHLVM0'), fechaNacimiento: '1977-03-08',
+    actividadEconomica: '8200008', fechaInicioActividad: '2009-09-01',
+    localidadId: 105249, municipio: 'BENITO JUAREZ', entidad: 'CIUDAD DE MEXICO',
+    credito: { tipoCreditoId: 2, monto: 400000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
+  }),
+];
+
+/** AUTORIZACIÓN (A): efectivo que pide autorización antes de aplicarse (reglas 25, 26 y 27). Ver también `pnpm seed:caja`. */
+const autorizacion = [
+  acreditadoPrueba({
+    codigo: 'CLI-942', escenario: 'Autorización de persona física: depósito en efectivo de 350,000 MXN (regla 26) o de 8,000 USD (regla 25); la operación queda en espera de autorización',
+    tipoPersona: TipoPersona.FISICA, nombre: 'MONICA', apellidoPaterno: 'TREJO', apellidoMaterno: 'BAEZ',
+    rfc: 'TEBM861203H45', curp: curpCon('TEBM861203MPLRZN0'), fechaNacimiento: '1986-12-03',
+    actividadEconomica: '6400006', fechaInicioActividad: '2014-01-01',
+    localidadId: 228187, municipio: 'PUEBLA', entidad: 'PUEBLA',
+    credito: { tipoCreditoId: 3, monto: 700000, origenRecursosId: 5, destinoRecursosId: 2, canalPagoId: 2 },
+  }),
+  acreditadoPrueba({
+    codigo: 'CLI-943', escenario: 'Autorización de persona moral: depósito en efectivo de 550,000 MXN (regla 27)',
+    tipoPersona: TipoPersona.MORAL, nombre: 'TRANSPORTES DEL NORTE S.A. DE C.V.',
+    rfc: 'TNO080520KJ4', fechaNacimiento: '2008-05-20',
+    actividadEconomica: '6600002', fechaInicioActividad: '2008-05-20',
+    localidadId: 201945, municipio: 'SAN PEDRO GARZA GARCIA', entidad: 'NUEVO LEON',
+    credito: { tipoCreditoId: 3, monto: 2200000, origenRecursosId: 5, destinoRecursosId: 2, canalPagoId: 2 },
+  }),
+];
+
+const acreditadosAlertas = [
+  ...inusualesListasBloqueadas,
+  ...inusualesMontos,
+  ...inusualesPais,
+  ...inusualesPerfil,
+  ...inusualesPerfilOperado,
+  ...inusualesLazos,
+  ...relevantes,
+  ...seguimiento,
+  ...autorizacion,
+];
+
+/**
+ * Personas relacionadas fijas de los escenarios de lazos. Se comparan por nombre contra empleados y acreditados de la
+ * SOFOM, así que llevan el nombre exacto del empleado o acreditado con el que se relacionan.
+ */
+const relacionadosDePrueba: { codigo: string; personas: Partial<PersonaRelacionada>[] }[] = [
+  {
+    codigo: 'CLI-938',
+    personas: [{ tipoRelacion: TipoRelacion.AVAL, nombre: 'Rosa', apellidoPaterno: 'Díaz', apellidoMaterno: 'Herrera', parentesco: 'No familiar' }],
+  },
+  {
+    codigo: 'CLI-939',
+    personas: [{
+      tipoRelacion: TipoRelacion.AVAL, nombre: 'ERNESTO', apellidoPaterno: 'VILLA', apellidoMaterno: 'MORAN',
+      rfc: 'VIME770214Q58', parentesco: 'No familiar',
+    }],
+  },
 ];
 
 const acreditadosIntegracion = [
@@ -435,7 +589,7 @@ const acreditadosIntegracion = [
     nombre: 'MEXICO SOLUCIONES S.A. DE C.V.',
     apellidoPaterno: '',
     apellidoMaterno: '',
-    rfc: 'MSSC980101QW1',
+    rfc: 'MSO980101QW1',
     curp: '',
     fechaNacimiento: '1998-01-01',
     paisNacimiento: 'MEXICO',
@@ -463,7 +617,7 @@ const acreditadosIntegracion = [
       pais: 'MEXICO',
     },
   },
-  ...acreditadosAlertasInusuales,
+  ...acreditadosAlertas,
 ];
 
 function fechaInicioActividadDesdeAntiguedad(
@@ -600,6 +754,23 @@ function completarParaEvaluacion(acreditado: Acreditado, i: number): Acreditado 
   acreditado.domicilio ??= {};
   acreditado.domicilio.localidadId ??= localidadIdDe(acreditado.domicilio.entidad ?? acreditado.entidad);
 
+  // RFC con el formato del SAT (el reporte CNBV descarta los mal formados) y teléfono para la columna 27.
+  if (moral && !PATRON_RFC_MORAL.test(acreditado.rfc ?? '')) {
+    acreditado.rfc = rfcMoral(acreditado.nombre, i);
+  } else if (!moral && !PATRON_RFC_FISICA.test(acreditado.rfc ?? '') && acreditado.apellidoPaterno && acreditado.fechaNacimiento) {
+    acreditado.rfc = generarCurp({
+      nombre: acreditado.nombre, apellidoPaterno: acreditado.apellidoPaterno,
+      apellidoMaterno: acreditado.apellidoMaterno, fechaNacimiento: String(acreditado.fechaNacimiento).slice(0, 10),
+      sexo: 'H', entidad: 'Jalisco',
+    }).slice(0, 10) + homoclave(i);
+  }
+  acreditado.telefono ??= telefonoDePrueba(acreditado.codigo);
+  if (acreditado.domicilio && !acreditado.domicilio.codigoPostal && acreditado.domicilio.entidad) {
+    acreditado.domicilio.codigoPostal =
+      CP_POR_ENTIDAD_PRUEBA[sinAcentos(acreditado.domicilio.entidad).toUpperCase()] ??
+      CODIGO_POSTAL_POR_ENTIDAD[acreditado.domicilio.entidad];
+  }
+
   acreditado.creditoSolicitado ??= creditoDePrueba(i, acreditado.codigo, moral);
   if (acreditado.tieneHistorial) acreditado.historialCrediticio ??= historialDePrueba(i, acreditado.codigo);
   acreditado.historialCrediticio ??= [];
@@ -686,6 +857,20 @@ const CODIGO_POSTAL_POR_ENTIDAD: Record<string, string> = {
   Querétaro: '76000',
   Veracruz: '91000',
 };
+
+/** Deja las personas relacionadas de los escenarios de lazos tal como las define `relacionadosDePrueba`. */
+async function asegurarRelacionadosDePrueba(
+  acreditadosRepo: Repository<Acreditado>,
+  personasRepo: Repository<PersonaRelacionada>,
+): Promise<void> {
+  for (const { codigo, personas } of relacionadosDePrueba) {
+    const acreditado = await acreditadosRepo.findOne({ where: { codigo } });
+    if (!acreditado) continue;
+    await personasRepo.delete({ acreditadoId: acreditado.id });
+    await personasRepo.save(personas.map((p) => personasRepo.create({ ...p, acreditadoId: acreditado.id })));
+  }
+  console.log(`Personas relacionadas de los escenarios de lazos: ${relacionadosDePrueba.map((r) => r.codigo).join(', ')}`);
+}
 
 async function run() {
   const dataSource = new DataSource({
@@ -816,6 +1001,7 @@ async function run() {
       Object.assign(existente, demo);
       await acreditadosRepo.save(existente);
     }
+    await asegurarRelacionadosDePrueba(acreditadosRepo, personasRepo);
     console.log(
       `Ya existen ${acreditadoCountExistente} acreditados en la base. Se conservaron y se verificaron los datos de integración.`,
     );
@@ -904,7 +1090,7 @@ async function run() {
         nombre,
         apellidoPaterno,
         apellidoMaterno,
-        rfc: fakeRfc(nombre, apellidoPaterno, i),
+        rfc: generarCurp({ nombre, apellidoPaterno, apellidoMaterno, fechaNacimiento, sexo, entidad }).slice(0, 10) + homoclave(i),
         curp: generarCurp({ nombre, apellidoPaterno, apellidoMaterno, fechaNacimiento, sexo, entidad }),
         fechaNacimiento,
         paisNacimiento: 'MEXICO',
@@ -949,7 +1135,7 @@ async function run() {
         codigo: `CLI-${1100 + i}`,
         tipoPersona: TipoPersona.MORAL,
         nombre: razonSocial,
-        rfc: `${razonSocial.replace(/[^A-Z]/g, '').slice(0, 3)}${String(900000 + i).padStart(6, '0')}XX${i}`,
+        rfc: rfcMoral(razonSocial, i),
         nacionalidad: 'Mexicana',
         paisNacimiento: 'MEXICO',
         zonaGeografica: randomFrom(zonasGeograficas, idx),
@@ -1066,6 +1252,7 @@ async function run() {
 
   await personasRepo.save(personas);
   console.log(`Personas relacionadas creadas: ${personas.length}`);
+  await asegurarRelacionadosDePrueba(acreditadosRepo, personasRepo);
 
   await dataSource.destroy();
   console.log('Seed de datos completo.');
