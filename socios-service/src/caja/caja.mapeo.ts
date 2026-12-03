@@ -23,6 +23,9 @@ export interface Movimiento {
   cuotasTotales?: number;
   montoLiquidacion?: number;
   pais?: string;
+  /** Quien entrega el dinero, si no es el titular (regla 19, tercero no declarado). */
+  pagadorNombre?: string;
+  pagadorRfc?: string;
 }
 
 export function nuevoFolio(): string {
@@ -63,6 +66,8 @@ export function operacionPld(acreditado: Acreditado, m: Movimiento): OperacionPl
     cuotasTotales: m.cuotasTotales,
     montoLiquidacion: m.montoLiquidacion,
     pais: m.pais,
+    pagadorNombre: m.pagadorNombre,
+    pagadorRfc: m.pagadorRfc,
   };
 }
 

@@ -93,4 +93,15 @@ export class RegistrarMovimientoDto {
   @IsString()
   @MaxLength(50)
   pais?: string;
+
+  /** Quien entrega el dinero, si no es el titular; la Matriz lo compara con los terceros de su perfil (regla 19). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  pagadorNombre?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(13)
+  pagadorRfc?: string;
 }

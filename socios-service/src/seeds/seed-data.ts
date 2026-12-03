@@ -380,6 +380,25 @@ const inusualesLazos = [
   }),
 ];
 
+/**
+ * INUSUALES (I) · Tercero no declarado (regla 19, fracción XI): paga en caja alguien que no es el titular ni aparece
+ * entre los terceros que aportan recursos de su perfil. Las operaciones de seed:alertas mandan el pagador.
+ */
+const inusualesTercero = [
+  acreditadoPrueba({
+    codigo: 'CLI-944', escenario: 'Tercero no declarado (regla 19): declara que JUAN PEREZ (su padre) aporta recursos; un abono que paga PEDRO TERCERO PAGADOR dispara la alerta y uno que paga JUAN PEREZ no',
+    tipoPersona: TipoPersona.FISICA, nombre: 'MARIA', apellidoPaterno: 'CUEVAS', apellidoMaterno: 'LIMON',
+    rfc: 'CULM900115QA1', curp: curpCon('CULM900115MDFVMR0'), fechaNacimiento: '1990-01-15',
+    actividadEconomica: '6400006', fechaInicioActividad: '2015-06-01',
+    localidadId: 105249, municipio: 'BENITO JUAREZ', entidad: 'CIUDAD DE MEXICO',
+    credito: { tipoCreditoId: 2, monto: 100000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
+    perfilTransaccional: {
+      disponibilidad: 100000, moneda: 'MXN', numeroOperacionesMes: 10, periodicidad: 'MENSUAL', formasPago: ['E', 'T'],
+      observacionesEjecutivo: 'Perfil de prueba', terceroAportaRecursos: true, tercerosAportanRecursos: 'JUAN PEREZ (PADRE)',
+    },
+  }),
+];
+
 /** RELEVANTES (R) · Una operación en efectivo de más de 7,500 USD (regla 4). */
 const relevantes = [
   acreditadoPrueba({
@@ -482,6 +501,7 @@ const acreditadosAlertas = [
   ...inusualesPerfil,
   ...inusualesPerfilOperado,
   ...inusualesLazos,
+  ...inusualesTercero,
   ...relevantes,
   ...seguimiento,
   ...autorizacion,

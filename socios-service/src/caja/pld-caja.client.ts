@@ -32,6 +32,9 @@ export interface OperacionPld {
   cuotasTotales?: number;
   montoLiquidacion?: number;
   pais?: string;
+  /** Quien entrega el dinero, si no es el titular: la regla 19 (tercero no declarado) lo compara con su perfil. */
+  pagadorNombre?: string;
+  pagadorRfc?: string;
 }
 
 export interface EvaluacionPld {

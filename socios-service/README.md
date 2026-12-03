@@ -208,6 +208,12 @@ POST /caja/movimientos/{folioOperacion}/autorizacion
 rechazado y cancelado) del acreditado `001-00270-02` para la Revisión de Alertas
 de Autorización. Los folios son fijos, así que repetirlo no duplica nada.
 
+`pnpm run seed:alertas [CLI-923 CLI-944 ...]` manda a cada SOFOM de `PLD_TENANT_ID`
+las operaciones de caja de los acreditados de prueba inusuales y relevantes (montos,
+país, perfil transaccional, lazos, tercero no declarado y relevante en USD), para
+que la Matriz PLD genere sus alertas. Corre antes `seed:data`. Los folios son
+fijos; las de seguimiento las manda `seed:seguimiento`.
+
 ## Migraciones
 
 Siguiendo la misma convención que en `denuncias-app`: migraciones manuales
