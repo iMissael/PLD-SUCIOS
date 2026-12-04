@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import FormularioAcreditado from './FormularioAcreditado';
+import FormularioMovimiento from './FormularioMovimiento';
 import {
   CANALES_PAGO,
   DESTINOS_RECURSOS,
@@ -66,6 +67,8 @@ export default function SeccionAcreditados({ apiUrl, token }) {
   const [expandidoId, setExpandidoId] = useState(null);
   // null = solo listado; { acreditado: null } = alta; { acreditado } = edición.
   const [formulario, setFormulario] = useState(null);
+  // Acreditado al que se le registra un movimiento de caja para generar alertas en la Matriz PLD.
+  const [movimientoDe, setMovimientoDe] = useState(null);
   const productos = useProductosCredito(apiUrl, token);
   const tiposCredito = useMemo(() => opcionesProductos(productos), [productos]);
   const campos = useMemo(() => camposAcreditado(tiposCredito), [tiposCredito]);
@@ -138,6 +141,16 @@ export default function SeccionAcreditados({ apiUrl, token }) {
         />
       )}
 
+      {movimientoDe && (
+        <FormularioMovimiento
+          key={movimientoDe.id}
+          apiUrl={apiUrl}
+          token={token}
+          acreditado={movimientoDe}
+          onCerrar={() => setMovimientoDe(null)}
+        />
+      )}
+
       <table border="1" cellPadding="6" style={{ borderCollapse: 'collapse', marginTop: 16, width: '100%' }}>
         <thead>
           <tr>
@@ -180,6 +193,15 @@ export default function SeccionAcreditados({ apiUrl, token }) {
                     style={{ padding: '2px 10px' }}
                   >
                     Editar
+                  </button>{' '}
+                  <button
+                    onClick={() => {
+                      setMovimientoDe(s);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    style={{ padding: '2px 10px' }}
+                  >
+                    Crear alerta
                   </button>{' '}
                   <button onClick={() => handleEliminar(s)} style={{ padding: '2px 10px', color: 'crimson' }}>
                     Eliminar
