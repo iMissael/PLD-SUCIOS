@@ -214,6 +214,12 @@ país, perfil transaccional, lazos, tercero no declarado y relevante en USD), pa
 que la Matriz PLD genere sus alertas. Corre antes `seed:data`. Los folios son
 fijos; las de seguimiento las manda `seed:seguimiento`.
 
+Los casos de promedio (CLI-928 a CLI-933) tienen fecha de alta de hace 4 u 8
+meses: `seed:alertas` manda primero un abono por mes desde el alta y luego la
+operación de hoy, que la Matriz compara contra lo declarado y contra el promedio
+desde el alta. Si la base se sembró antes de este cambio, vuelve a correr
+`seed:data` para que les ponga la fecha de alta.
+
 ## Migraciones
 
 Siguiendo la misma convención que en `denuncias-app`: migraciones manuales

@@ -25,9 +25,13 @@ config();
  *
  * Uso: pnpm run seed:alertas [CLI-923 CLI-944 ...]   (sin argumentos, todos)
  *
- * No incluye las listas bloqueadas (CLI-910 a CLI-913), la nacionalidad de riesgo (CLI-919) ni el perfil operado
- * (CLI-928 a CLI-933): las primeras salen al confirmar la coincidencia del escaneo y el perfil operado necesita un
- * perfil declarado con más de seis meses.
+ * Las de promedio (CLI-928 a CLI-933) primero mandan un abono por mes desde la fecha de alta del cliente (hasta el mes
+ * pasado) y después la operación de hoy: cumplidos 6 meses del alta, la Matriz compara contra lo declarado y contra el
+ * promedio de esos abonos. La fecha de alta la pone seed:data; si se corrió antes de este cambio, hay que volver a
+ * correrlo para que la actualice.
+ *
+ * No incluye las listas bloqueadas (CLI-910 a CLI-913) ni la nacionalidad de riesgo (CLI-919): salen al confirmar la
+ * coincidencia del escaneo.
  */
 
 const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
@@ -37,6 +41,20 @@ interface Caso {
   acreditado: string;
   regla: string;
   movimientos: (Movimiento & { folioOperacion: string })[];
+  /** Un abono por mes desde el alta hasta el mes pasado, para que la Matriz tenga de dónde sacar el promedio. */
+  abonoMensualDesdeAlta?: { prefijo: string; importe: number; formaPago: string };
+}
+
+/** El mismo día de cada mes desde el alta (máximo el 28), mientras caiga antes del mes en curso. */
+function fechasMensualesDesde(alta: string): string[] {
+  const [anio, mes, dia] = alta.slice(0, 10).split('-').map(Number);
+  const inicioMesActual = `${hoy.slice(0, 7)}-01`;
+  const fechas: string[] = [];
+  for (let k = 0; ; k++) {
+    const fecha = new Date(Date.UTC(anio, mes - 1 + k, Math.min(dia, 28))).toISOString().slice(0, 10);
+    if (fecha >= inicioMesActual) return fechas;
+    fechas.push(fecha);
+  }
 }
 
 const CASOS: Caso[] = [
@@ -95,6 +113,43 @@ const CASOS: Caso[] = [
     acreditado: 'CLI-927',
     regla: 'perfil · operación dentro del perfil (no debe generar alerta)',
     movimientos: [{ folioOperacion: 'SEED-ALE-PF5-1', tipoMovimiento: ABONO, importe: 10000, formaPago: 'T' }],
+  },
+  {
+    acreditado: 'CLI-928',
+    regla: 'promedio · rebasa solo el promedio desde el alta (5,000 al mes), no lo declarado (20,000)',
+    abonoMensualDesdeAlta: { prefijo: 'SEED-ALE-PR1', importe: 5000, formaPago: 'T' },
+    movimientos: [{ folioOperacion: 'SEED-ALE-PR1-HOY', tipoMovimiento: ABONO, importe: 8000, formaPago: 'T' }],
+  },
+  {
+    acreditado: 'CLI-929',
+    regla: 'promedio · rebasa lo declarado (5,000) y el promedio (4,000): una sola alerta',
+    abonoMensualDesdeAlta: { prefijo: 'SEED-ALE-PR2', importe: 4000, formaPago: 'T' },
+    movimientos: [{ folioOperacion: 'SEED-ALE-PR2-HOY', tipoMovimiento: ABONO, importe: 9000, formaPago: 'T' }],
+  },
+  {
+    acreditado: 'CLI-930',
+    regla: 'promedio en cero · sin abonos desde el alta, solo cuenta lo declarado (no debe generar alerta)',
+    movimientos: [{ folioOperacion: 'SEED-ALE-PR3-HOY', tipoMovimiento: ABONO, importe: 8000, formaPago: 'T' }],
+  },
+  {
+    acreditado: 'CLI-931',
+    regla: 'promedio · alta hace 4 meses, todavía no se compara (no debe generar alerta)',
+    abonoMensualDesdeAlta: { prefijo: 'SEED-ALE-PR4', importe: 2000, formaPago: 'T' },
+    movimientos: [{ folioOperacion: 'SEED-ALE-PR4-HOY', tipoMovimiento: ABONO, importe: 6000, formaPago: 'T' }],
+  },
+  {
+    acreditado: 'CLI-932',
+    regla: '13 · número de pagos del mes contra el promedio (1 al mes); el tercer abono de hoy alerta',
+    abonoMensualDesdeAlta: { prefijo: 'SEED-ALE-PR5', importe: 30000, formaPago: 'T' },
+    movimientos: [1, 2, 3].map((n) => ({
+      folioOperacion: `SEED-ALE-PR5-HOY-${n}`, tipoMovimiento: ABONO, importe: 5000, formaPago: 'T',
+    })),
+  },
+  {
+    acreditado: 'CLI-933',
+    regla: 'promedio · dentro de lo declarado y del promedio (no debe generar alerta)',
+    abonoMensualDesdeAlta: { prefijo: 'SEED-ALE-PR6', importe: 10000, formaPago: 'T' },
+    movimientos: [{ folioOperacion: 'SEED-ALE-PR6-HOY', tipoMovimiento: ABONO, importe: 10000, formaPago: 'T' }],
   },
   {
     acreditado: 'CLI-938',
@@ -158,11 +213,20 @@ async function run() {
         continue;
       }
       console.log(`\n${caso.acreditado} · regla ${caso.regla}`);
+      const historicos = caso.abonoMensualDesdeAlta
+        ? fechasMensualesDesde(String(acreditado.fechaAlta)).map((fecha, k) => ({
+            folioOperacion: `${caso.abonoMensualDesdeAlta!.prefijo}-H${k + 1}`, tipoMovimiento: ABONO, fecha,
+            importe: caso.abonoMensualDesdeAlta!.importe, formaPago: caso.abonoMensualDesdeAlta!.formaPago,
+          }))
+        : [];
+      if (caso.abonoMensualDesdeAlta && historicos.length === 0) {
+        console.log(`  ${caso.acreditado}: su fecha de alta (${acreditado.fechaAlta}) es de este mes; corre seed:data para darle antigüedad`);
+      }
       for (const pld of sofoms) {
         if (sofoms.length > 1) console.log(`  SOFOM ${pld.tenantId}`);
-        for (const movimiento of caso.movimientos) {
+        for (const movimiento of [...historicos, ...caso.movimientos]) {
           try {
-            const evaluacion = await pld.evaluar(operacionPld(acreditado, { ...movimiento, fecha: hoy }));
+            const evaluacion = await pld.evaluar(operacionPld(acreditado, { fecha: hoy, ...movimiento }));
             const alertas = evaluacion.alertas.map((a) => `#${a.folio} ${a.descripcion ?? ''}`.trim());
             const avisos = evaluacion.advertencias.length ? ` (avisos: ${evaluacion.advertencias.join('; ')})` : '';
             console.log(`    ${movimiento.folioOperacion}: ${alertas.length ? alertas.join(' | ') : 'sin alertas'}${avisos}`);
