@@ -62,20 +62,21 @@ export default function SeccionEmpleados({ apiUrl, token, puedeEditar }) {
   }
 
   return (
-    <section>
+    <section className="module-section">
       {puedeEditar && (
-        <div style={{ margin: '16px 0', display: 'flex', gap: 8 }}>
+        <div className="module-toolbar">
           <button
+            className="button button--primary"
+            type="button"
             onClick={() => setFormulario({ empleado: null })}
             disabled={!!formulario}
-            style={{ padding: '6px 16px' }}
           >
             Nuevo empleado
           </button>
         </div>
       )}
 
-      {error && <p style={{ color: 'crimson' }}>{error}</p>}
+      {error && <p className="notice notice--error" role="alert">{error}</p>}
 
       {formulario && (
         <FormularioEmpleado
@@ -88,7 +89,8 @@ export default function SeccionEmpleados({ apiUrl, token, puedeEditar }) {
         />
       )}
 
-      <table border="1" cellPadding="6" style={{ borderCollapse: 'collapse', marginTop: 16, width: '100%' }}>
+      <div className="table-scroll">
+      <table className="data-table">
         <thead>
           <tr>
             <th>Número</th>
@@ -114,12 +116,13 @@ export default function SeccionEmpleados({ apiUrl, token, puedeEditar }) {
                 <td>{valorMostrable(e.puesto)}</td>
                 <td>{valorMostrable(e.area)}</td>
                 <td>{valorMostrable(e.sucursal)}</td>
-                <td>{e.activo ? 'Sí' : 'No'}</td>
+                <td><span className={`status-badge ${e.activo ? '' : 'status-badge--inactive'}`}>{e.activo ? 'Activo' : 'Inactivo'}</span></td>
                 <td>{e.usuarioId ? 'Sí' : 'No'}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>
+                <td className="table-actions">
                   <button
+                    className="text-action"
+                    type="button"
                     onClick={() => setExpandidoId((actual) => (actual === e.id ? null : e.id))}
-                    style={{ padding: '2px 10px' }}
                   >
                     {expandidoId === e.id ? 'Ocultar' : 'Ver detalle'}
                   </button>
@@ -127,15 +130,16 @@ export default function SeccionEmpleados({ apiUrl, token, puedeEditar }) {
                     <>
                       {' '}
                       <button
+                        className="text-action"
+                        type="button"
                         onClick={() => {
                           setFormulario({ empleado: e });
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        style={{ padding: '2px 10px' }}
                       >
                         Editar
                       </button>{' '}
-                      <button onClick={() => handleEliminar(e)} style={{ padding: '2px 10px', color: 'crimson' }}>
+                      <button className="text-action text-action--danger" type="button" onClick={() => handleEliminar(e)}>
                         Eliminar
                       </button>
                     </>
@@ -145,8 +149,8 @@ export default function SeccionEmpleados({ apiUrl, token, puedeEditar }) {
 
               {expandidoId === e.id && (
                 <tr>
-                  <td colSpan={10} style={{ background: '#fafafa', padding: 12 }}>
-                    <h3 style={{ marginTop: 0 }}>Datos completos del empleado</h3>
+                  <td colSpan={10} className="expanded-cell">
+                    <h3>Datos completos del empleado</h3>
                     <TablaDetalle campos={CAMPOS_EMPLEADO} registro={e} />
                   </td>
                 </tr>
@@ -155,11 +159,12 @@ export default function SeccionEmpleados({ apiUrl, token, puedeEditar }) {
           ))}
           {empleados.length === 0 && !error && (
             <tr>
-              <td colSpan={10}>No hay empleados registrados.</td>
+              <td colSpan={10}><div className="empty-state">No hay empleados registrados.</div></td>
             </tr>
           )}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }

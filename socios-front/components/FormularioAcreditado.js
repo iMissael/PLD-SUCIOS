@@ -110,10 +110,10 @@ function mensajeDeError(data, porDefecto) {
 
 function Campo({ etiqueta, obligatorio, children }) {
   return (
-    <label style={{ display: 'flex', flexDirection: 'column', fontSize: 12, gap: 2 }}>
+    <label className="field">
       <span>
         {etiqueta}
-        {obligatorio && <span style={{ color: 'crimson' }}> *</span>}
+        {obligatorio && <span className="required-mark"> *</span>}
       </span>
       {children}
     </label>
@@ -122,7 +122,6 @@ function Campo({ etiqueta, obligatorio, children }) {
 
 const estiloInput = { padding: 6, fontSize: 14 };
 const estiloGrid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 };
-const estiloNota = { fontSize: 12, marginTop: 0, color: '#555' };
 
 function Opciones({ opciones }) {
   return (
@@ -184,6 +183,7 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, tiposC
       <input
         value={f[campo]}
         onChange={set(campo, mayusculas)}
+        className="field-control"
         style={estiloInput}
         required={obligatorio}
         {...props}
@@ -191,7 +191,7 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, tiposC
     </Campo>
   );
   const select = (valor, onChange, opciones, props = {}) => (
-    <select value={valor} onChange={onChange} style={estiloInput} {...props}>
+    <select value={valor} onChange={onChange} className="field-control" style={estiloInput} {...props}>
       <Opciones opciones={opciones} />
     </select>
   );
@@ -224,11 +224,11 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, tiposC
   return (
     <form
       onSubmit={handleSubmit}
-      style={{ border: '1px solid #ccc', borderRadius: 4, padding: 16, marginTop: 16, background: '#fafafa' }}
+      className="surface-form"
     >
-      <h2 style={{ marginTop: 0 }}>{esEdicion ? `Editar acreditado ${acreditado.id}` : 'Alta de acreditado'}</h2>
-      <p style={estiloNota}>
-        <span style={{ color: 'crimson' }}>*</span> Obligatorio: son los datos que la Matriz PLD usa para evaluar el
+      <h2>{esEdicion ? `Editar acreditado ${acreditado.id}` : 'Alta de acreditado'}</h2>
+      <p className="form-note">
+        <span className="required-mark">*</span> Obligatorio: son los datos que la Matriz PLD usa para evaluar el
         crédito y generar alertas.
       </p>
 
@@ -267,7 +267,7 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, tiposC
         {input('email', 'Email', { type: 'email' })}
         {esEdicion ? (
           <Campo etiqueta="Fecha de alta">
-            <input value={f.fechaAlta} disabled style={estiloInput} />
+            <input value={f.fechaAlta} disabled className="field-control" style={estiloInput} />
           </Campo>
         ) : (
           input('fechaAlta', 'Fecha de alta (vacío = hoy)', { type: 'date' })
@@ -290,7 +290,7 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, tiposC
       </div>
 
       <h3>Domicilio</h3>
-      <p style={estiloNota}>Municipio, entidad y país los toma la Matriz de la localidad.</p>
+      <p className="form-note">Municipio, entidad y país los toma la Matriz de la localidad.</p>
       <div style={estiloGrid}>
         <Campo etiqueta="Localidad ID (cat_localidad)" obligatorio>
           <input
@@ -299,6 +299,7 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, tiposC
             step={1}
             value={f.domicilio.localidadId}
             onChange={setDomicilio('localidadId')}
+            className="field-control"
             style={estiloInput}
             placeholder="ej. 105250"
             required
@@ -318,6 +319,7 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, tiposC
             <input
               value={f.domicilio[campo]}
               onChange={setDomicilio(campo)}
+              className="field-control"
               style={estiloInput}
               required={obligatorio}
               {...(campo === 'codigoPostal' ? { pattern: '\\d{5}', maxLength: 5, inputMode: 'numeric' } : {})}
@@ -357,11 +359,11 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, tiposC
       </div>
 
       <h3>Historial crediticio</h3>
-      <p style={estiloNota}>Créditos anteriores del acreditado. Déjalo vacío si no tiene.</p>
+      <p className="form-note">Créditos anteriores del acreditado. Déjalo vacío si no tiene.</p>
       {f.historial.map((h, i) => (
         <div
           key={i}
-          style={{ ...estiloGrid, alignItems: 'end', padding: 8, marginBottom: 8, border: '1px dashed #ccc' }}
+          className="form-grid history-row"
         >
           <Campo etiqueta="Referencia" obligatorio>
             <input value={h.referencia} onChange={setHistorial(i, 'referencia')} style={estiloInput} required />
@@ -376,6 +378,7 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, tiposC
               step={0.01}
               value={h.monto}
               onChange={setHistorial(i, 'monto')}
+              className="field-control"
               style={estiloInput}
               required
             />
@@ -385,6 +388,7 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, tiposC
               type="date"
               value={h.fechaOtorgamiento}
               onChange={setHistorial(i, 'fechaOtorgamiento')}
+              className="field-control"
               style={estiloInput}
               required
             />
@@ -392,17 +396,17 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, tiposC
           <Campo etiqueta="Estatus" obligatorio>
             {select(h.estatus, setHistorial(i, 'estatus'), ESTATUS_CREDITO_ANTERIOR, { required: true })}
           </Campo>
-          <button type="button" onClick={() => quitarHistorial(i)} style={{ padding: '6px 12px' }}>
+          <button className="button button--secondary" type="button" onClick={() => quitarHistorial(i)}>
             Quitar
           </button>
         </div>
       ))}
-      <button type="button" onClick={agregarHistorial} style={{ padding: '6px 12px' }}>
-        + Agregar crédito anterior
+      <button className="button button--secondary" type="button" onClick={agregarHistorial}>
+        Agregar crédito anterior
       </button>
 
       <h3>Perfil PLD</h3>
-      <p style={estiloNota}>Nivel de riesgo y PEP los calcula la Matriz al evaluar; aquí son solo de referencia.</p>
+      <p className="form-note">Nivel de riesgo y PEP los calcula la Matriz al evaluar; aquí son solo de referencia.</p>
       <div style={estiloGrid}>
         <Campo etiqueta="Estatus">{select(f.estatus, set('estatus'), ESTATUS)}</Campo>
         <Campo etiqueta="Nivel de riesgo">{select(f.nivelRiesgo, set('nivelRiesgo'), NIVELES_RIESGO)}</Campo>
@@ -412,7 +416,7 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, tiposC
       </div>
 
       <h3>Otros datos</h3>
-      <p style={estiloNota}>La Matriz no usa estos campos.</p>
+      <p className="form-note">La Matriz no usa estos campos.</p>
       <div style={estiloGrid}>
         {input('zonaGeografica', 'Zona geográfica')}
         {input('pais', 'País')}
@@ -422,13 +426,13 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, tiposC
         {input('destinoRecursos', 'Destino de recursos (texto)')}
       </div>
 
-      {error && <p style={{ color: 'crimson', whiteSpace: 'pre-wrap' }}>{error}</p>}
+      {error && <p className="notice notice--error" role="alert">{error}</p>}
 
-      <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-        <button type="submit" disabled={guardando} style={{ padding: '6px 16px' }}>
+      <div className="form-actions">
+        <button className="button button--primary" type="submit" disabled={guardando}>
           {guardando ? 'Guardando...' : esEdicion ? 'Guardar cambios' : 'Dar de alta'}
         </button>
-        <button type="button" onClick={onCancelar} disabled={guardando} style={{ padding: '6px 16px' }}>
+        <button className="button button--secondary" type="button" onClick={onCancelar} disabled={guardando}>
           Cancelar
         </button>
       </div>

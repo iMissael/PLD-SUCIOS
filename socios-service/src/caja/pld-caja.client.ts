@@ -1,6 +1,7 @@
 /**
  * Cliente de la Matriz PLD para la caja: pide el token de sistema (OAuth2 client_credentials) y manda los
- * movimientos y sus autorizaciones. Es una clase sin Nest para poder usarla también desde los seeds.
+ * movimientos y sus autorizaciones. Es una clase sin Nest para poder usarla también desde los seeds. Las
+ * credenciales se capturan en el panel (sección Conexión con SOFOM).
  */
 export interface ConfigPld {
   url: string;
@@ -71,37 +72,35 @@ export class PldCajaClient {
 
   constructor(private readonly config: ConfigPld) {}
 
-  /** Cliente de la SOFOM principal: la primera de PLD_TENANT_ID. */
-  static desdeEntorno(): PldCajaClient {
-    return PldCajaClient.todosDesdeEntorno()[0];
-  }
-
   /**
-   * Un cliente por SOFOM de PLD_TENANT_ID (separadas por comas): en pruebas, el mismo movimiento se manda a varias
-   * SOFOMs para que cada una genere y muestre sus propias alertas. La primera es la principal.
+   * Cliente con la conexión capturada en el panel (tabla conexion_pld), para los seeds. El servicio usa
+   * ConexionPldService, que lee la misma fila.
    */
-  static todosDesdeEntorno(): PldCajaClient[] {
-    const faltantes = ['PLD_URL', 'PLD_TENANT_ID', 'PLD_CLIENT_ID', 'PLD_CLIENT_SECRET'].filter(
-      (k) => !process.env[k],
+  static async desdeConexionGuardada(consulta: {
+    query: (sql: string) => Promise<Record<string, string>[]>;
+  }): Promise<PldCajaClient> {
+    const [fila] = await consulta.query(
+      'SELECT url, tenant_id, client_id, client_secret FROM conexion_pld WHERE id = 1',
     );
-    if (faltantes.length > 0) {
-      throw new Error(`Faltan variables de entorno para la Matriz PLD: ${faltantes.join(', ')}`);
+    if (!fila) {
+      throw new Error('No hay conexión con la SOFOM: captúrala en el panel, sección Conexión con SOFOM.');
     }
-    const tenants = [...new Set(process.env.PLD_TENANT_ID!.split(',').map((t) => t.trim()).filter(Boolean))];
-    if (tenants.length === 0) throw new Error('PLD_TENANT_ID no trae ninguna SOFOM');
-    return tenants.map(
-      (tenantId) =>
-        new PldCajaClient({
-          url: process.env.PLD_URL!.replace(/\/+$/, ''),
-          tenantId,
-          clientId: process.env.PLD_CLIENT_ID!,
-          clientSecret: process.env.PLD_CLIENT_SECRET!,
-        }),
-    );
+    return new PldCajaClient({
+      url: fila.url.replace(/\/+$/, ''),
+      tenantId: fila.tenant_id,
+      clientId: fila.client_id,
+      clientSecret: fila.client_secret,
+    });
   }
 
   get tenantId(): string {
     return this.config.tenantId;
+  }
+
+  /** Pide un token nuevo: confirma que la URL, la SOFOM y las credenciales son válidas. */
+  async probar(): Promise<void> {
+    this.token = null;
+    await this.obtenerToken();
   }
 
   evaluar(operacion: OperacionPld): Promise<EvaluacionPld> {
@@ -114,6 +113,11 @@ export class PldCajaClient {
       `/operaciones/${encodeURIComponent(folioOperacion)}/autorizacion`,
       autorizacion,
     );
+  }
+
+  /** Ruta del token de la SOFOM, para los mensajes de error. */
+  get urlToken(): string {
+    return `${this.base}/oauth/token`;
   }
 
   private get base(): string {

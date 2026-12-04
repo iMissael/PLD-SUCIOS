@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import SeccionAcreditados from '../components/SeccionAcreditados';
+import SeccionCaja from '../components/SeccionCaja';
+import SeccionConexion from '../components/SeccionConexion';
 import SeccionEmpleados from '../components/SeccionEmpleados';
 import SeccionProductosCredito from '../components/SeccionProductosCredito';
 
@@ -13,7 +15,7 @@ export default function Home() {
   const [password, setPassword] = useState('Admin123!');
   // { token, usuario: { nombre, email, rol } } después del login.
   const [sesion, setSesion] = useState(null);
-  const [pestana, setPestana] = useState('acreditados');
+  const [pestana, setPestana] = useState('ejecutivo');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -30,7 +32,7 @@ export default function Home() {
       if (!res.ok) throw new Error('Credenciales inválidas');
       const data = await res.json();
       setSesion({ token: data.accessToken, usuario: data.usuario });
-      setPestana('acreditados');
+      setPestana('ejecutivo');
     } catch (err) {
       setError(err.message || 'Error al iniciar sesión');
     } finally {
@@ -39,73 +41,132 @@ export default function Home() {
   }
 
   const rol = sesion?.usuario?.rol;
+  // Ejecutivo da de alta al acreditado y su perfil; Caja manda sus movimientos a la Matriz PLD con la conexión
+  // capturada en Conexión con SOFOM. Caja y Conexión son solo de ADMIN, como su API.
   const pestanas = [
-    ['acreditados', 'Acreditados'],
+    ['ejecutivo', 'Ejecutivo'],
+    ...(rol === 'ADMIN' ? [['caja', 'Caja']] : []),
     ...(ROLES_EMPLEADOS.includes(rol) ? [['empleados', 'Empleados']] : []),
     ...(ROLES_EMPLEADOS.includes(rol) ? [['productos', 'Productos de crédito']] : []),
+    ...(rol === 'ADMIN' ? [['conexion', 'Conexión con SOFOM']] : []),
   ];
+  const pestanaActiva = pestanas.find(([clave]) => clave === pestana);
+  const descripcionPestana = {
+    ejecutivo: 'Alta y edición de acreditados con su perfil transaccional.',
+    caja: 'Registra movimientos de caja y los manda a la Matriz PLD.',
+    conexion: 'Credenciales de la SOFOM en la Matriz PLD.',
+    empleados: 'Consulta los datos y las cuentas del personal.',
+    productos: 'Consulta las condiciones de los productos de crédito.',
+  };
 
   return (
-    <main style={{ fontFamily: 'sans-serif', padding: 24, maxWidth: 1100, margin: '0 auto' }}>
-      <h1>acreditados-service — visor PLD</h1>
-
+    <div className={`app-shell ${sesion ? 'app-shell--workspace' : 'app-shell--login'}`}>
       {!sesion ? (
-        <form onSubmit={handleLogin} style={{ display: 'flex', gap: 8, alignItems: 'end', marginTop: 16 }}>
-          <div>
-            <label style={{ display: 'block', fontSize: 12 }}>Email</label>
-            <input value={email} onChange={(e) => setEmail(e.target.value)} style={{ padding: 6 }} />
-          </div>
-          <div>
-            <label style={{ display: 'block', fontSize: 12 }}>Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              style={{ padding: 6 }}
-            />
-          </div>
-          <button type="submit" disabled={loading} style={{ padding: '6px 16px' }}>
-            {loading ? 'Entrando...' : 'Entrar'}
-          </button>
-        </form>
+        <div className="login-layout">
+          <aside className="login-aside">
+            <div className="brand-lockup">
+              <span className="brand-mark" aria-hidden="true">PLD</span>
+              <span className="brand-name">Acreditados<small>Registro de consulta</small></span>
+            </div>
+            <div className="login-context">
+              <h1>Consulta de acreditados</h1>
+              <p>Accede a los registros de identidad, actividad y riesgo de acuerdo con tu perfil.</p>
+            </div>
+            <p className="login-footnote">Acceso para personal autorizado</p>
+          </aside>
+          <main className="login-main">
+            <section className="login-card" aria-labelledby="login-title">
+              <h2 id="login-title">Iniciar sesión</h2>
+              <p className="login-description">Usa tus credenciales para continuar.</p>
+              <form onSubmit={handleLogin} className="login-form">
+                <label className="field">
+                  <span>Correo electrónico</span>
+                  <input
+                    type="email"
+                    autoComplete="username"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span>Contraseña</span>
+                  <input
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                  />
+                </label>
+                {error && <p className="notice notice--error" role="alert">{error}</p>}
+                <button className="button button--primary login-submit" type="submit" disabled={loading}>
+                  {loading ? 'Verificando acceso…' : 'Entrar al panel'}
+                </button>
+              </form>
+            </section>
+          </main>
+        </div>
       ) : (
-        <>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, borderBottom: '1px solid #ccc' }}>
-            {pestanas.map(([clave, etiqueta]) => (
-              <button
-                key={clave}
-                onClick={() => setPestana(clave)}
-                style={{
-                  padding: '8px 16px',
-                  border: '1px solid #ccc',
-                  borderBottom: 'none',
-                  background: pestana === clave ? '#fff' : '#eee',
-                  fontWeight: pestana === clave ? 'bold' : 'normal',
-                  marginBottom: -1,
-                }}
-              >
-                {etiqueta}
+        <div className="workspace">
+          <aside className="sidebar">
+            <div className="brand-lockup">
+              <span className="brand-mark" aria-hidden="true">PLD</span>
+              <span className="brand-name">Acreditados<small>Registro de consulta</small></span>
+            </div>
+            <p className="sidebar-label">Secciones</p>
+            <nav className="side-nav" aria-label="Secciones del sistema">
+              {pestanas.map(([clave, etiqueta]) => (
+                <button
+                  key={clave}
+                  type="button"
+                  className={`side-nav__item ${pestana === clave ? 'is-active' : ''}`}
+                  aria-current={pestana === clave ? 'page' : undefined}
+                  onClick={() => setPestana(clave)}
+                >
+                  {etiqueta}
+                </button>
+              ))}
+            </nav>
+            <div className="sidebar-account">
+              <span className="account-mark" aria-hidden="true">
+                {(sesion.usuario?.nombre || 'P').slice(0, 1).toUpperCase()}
+              </span>
+              <span className="account-copy">
+                <strong>{sesion.usuario?.nombre || 'Personal PLD'}</strong>
+                <small>{rol}</small>
+              </span>
+            </div>
+          </aside>
+          <div className="workspace-main">
+            <header className="topbar">
+              <div className="breadcrumb"><span>Operación</span><span className="breadcrumb-separator">/</span><strong>{pestanaActiva?.[1]}</strong></div>
+              <button className="button button--quiet" type="button" onClick={() => setSesion(null)}>
+                Cerrar sesión
               </button>
-            ))}
-            <span style={{ marginLeft: 'auto', fontSize: 12 }}>
-              {sesion.usuario?.nombre} ({rol})
-            </span>
-            <button onClick={() => setSesion(null)} style={{ padding: '6px 16px' }}>
-              Cerrar sesión
-            </button>
+            </header>
+            <main className="content">
+              <div className="page-heading">
+                <div>
+                  <h1>{pestanaActiva?.[1]}</h1>
+                  <p>{descripcionPestana[pestana]}</p>
+                </div>
+              </div>
+              {pestana === 'ejecutivo' && <SeccionAcreditados apiUrl={API_URL} token={sesion.token} />}
+              {pestana === 'caja' && (
+                <SeccionCaja apiUrl={API_URL} token={sesion.token} onIrAConexion={() => setPestana('conexion')} />
+              )}
+              {pestana === 'conexion' && <SeccionConexion apiUrl={API_URL} token={sesion.token} />}
+              {pestana === 'productos' && (
+                <SeccionProductosCredito apiUrl={API_URL} token={sesion.token} puedeEditar={rol === 'ADMIN'} />
+              )}
+              {pestana === 'empleados' && (
+                <SeccionEmpleados apiUrl={API_URL} token={sesion.token} puedeEditar={rol === 'ADMIN'} />
+              )}
+            </main>
           </div>
-
-          {pestana === 'acreditados' && <SeccionAcreditados apiUrl={API_URL} token={sesion.token} />}
-          {pestana === 'productos' && (
-            <SeccionProductosCredito apiUrl={API_URL} token={sesion.token} puedeEditar={rol === 'ADMIN'} />
-          )}
-          {pestana === 'empleados' && (
-            <SeccionEmpleados apiUrl={API_URL} token={sesion.token} puedeEditar={rol === 'ADMIN'} />
-          )}
-        </>
+        </div>
       )}
-
-      {error && <p style={{ color: 'crimson' }}>{error}</p>}
-    </main>
+    </div>
   );
 }

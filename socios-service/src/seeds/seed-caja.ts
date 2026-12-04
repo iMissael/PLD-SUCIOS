@@ -13,7 +13,7 @@ config();
  * Manda a la Matriz PLD tres movimientos de caja que piden autorización (autorizado, rechazado y cancelado)
  * para probar la Revisión de Alertas de Autorización. Los folios son fijos: volver a correrlo no duplica nada.
  * Uso: pnpm run seed:caja [codigoAcreditado]   (por omisión 001-00270-02)
- * Con varias SOFOMs en PLD_TENANT_ID (separadas por comas), manda los movimientos a cada una.
+ * Usa la conexión con la SOFOM capturada en el panel (sección Conexión con SOFOM).
  */
 const ACREDITADO = process.argv[2] ?? '001-00270-02';
 const SOLICITANTE = 'EMP-0001';
@@ -44,7 +44,7 @@ async function run() {
     const autorizante = await empleados.findOneBy({ numeroEmpleado: AUTORIZANTE });
     if (!solicitante || !autorizante) throw new Error(`Faltan los empleados ${SOLICITANTE} y ${AUTORIZANTE}`);
 
-    for (const pld of PldCajaClient.todosDesdeEntorno()) {
+    for (const pld of [await PldCajaClient.desdeConexionGuardada(dataSource)]) {
       console.log(`SOFOM ${pld.tenantId}`);
       for (const caso of CASOS) {
         const evaluacion = await pld.evaluar(

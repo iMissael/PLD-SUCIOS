@@ -188,9 +188,18 @@ perderla.
 ## Caja de prueba
 
 `/caja` simula la caja de la SOFOM: manda los movimientos a la Matriz PLD con el
-token de sistema del satélite (`POST {PLD_URL}/{PLD_TENANT_ID}/oauth/token`, scope
-`operaciones:write`). Se configura con `PLD_URL`, `PLD_TENANT_ID`, `PLD_CLIENT_ID`
-y `PLD_CLIENT_SECRET` (ver `.env.example`). Solo ADMIN.
+token de sistema del satélite (`POST {url}/{tenantId}/oauth/token`, scope
+`operaciones:write`). Solo ADMIN.
+
+La conexión con la SOFOM se captura en el panel, sección **Conexión con SOFOM**, y
+se guarda en la tabla `conexion_pld` (una sola SOFOM activa). El `clientSecret` no
+se devuelve nunca; al actualizar se puede omitir para conservar el guardado.
+
+```bash
+GET  /conexion-pld          # { configurada, url, tenantId, clientId, tieneSecreto, actualizadoEn }
+PUT  /conexion-pld          # { url, tenantId, clientId, clientSecret? }
+POST /conexion-pld/prueba   # pide un token a la Matriz con lo guardado
+```
 
 ```bash
 # 1. Movimiento: toma del acreditado nombre, RFC, tipo de persona y crédito.
@@ -208,7 +217,7 @@ POST /caja/movimientos/{folioOperacion}/autorizacion
 rechazado y cancelado) del acreditado `001-00270-02` para la Revisión de Alertas
 de Autorización. Los folios son fijos, así que repetirlo no duplica nada.
 
-`pnpm run seed:alertas [CLI-923 CLI-944 ...]` manda a cada SOFOM de `PLD_TENANT_ID`
+`pnpm run seed:alertas [CLI-923 CLI-944 ...]` manda a la SOFOM de la conexión guardada
 las operaciones de caja de los acreditados de prueba inusuales y relevantes (montos,
 país, perfil transaccional, lazos, tercero no declarado y relevante en USD), para
 que la Matriz PLD genere sus alertas. Corre antes `seed:data`. Los folios son

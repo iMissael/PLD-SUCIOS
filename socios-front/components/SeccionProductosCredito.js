@@ -83,36 +83,35 @@ export default function SeccionProductosCredito({ apiUrl, token, puedeEditar }) 
   }
 
   return (
-    <section>
+    <section className="module-section">
       {puedeEditar && (
-        <div style={{ margin: '16px 0' }}>
-          <button onClick={() => abrir(null)} disabled={!!formulario} style={{ padding: '6px 16px' }}>
+        <div className="module-toolbar">
+          <button className="button button--primary" type="button" onClick={() => abrir(null)} disabled={!!formulario}>
             Nuevo producto de crédito
           </button>
         </div>
       )}
 
-      {error && <p style={{ color: 'crimson' }}>{error}</p>}
+      {error && <p className="notice notice--error" role="alert">{error}</p>}
 
       {formulario && (
-        <form onSubmit={guardar} style={{ border: '1px solid #ccc', padding: 12, margin: '12px 0' }}>
-          <h3 style={{ marginTop: 0 }}>
+        <form onSubmit={guardar} className="surface-form">
+          <h2>
             {formulario.producto ? `Editar producto ${formulario.producto.id}` : 'Nuevo producto de crédito'}
-          </h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-            <label style={{ gridColumn: '1 / -1' }}>
-              <span style={{ display: 'block', fontSize: 12 }}>Descripción</span>
+          </h2>
+          <div className="form-grid form-grid--two">
+            <label className="field field--wide">
+              <span>Descripción</span>
               <input
                 required
                 maxLength={150}
                 value={f.descripcion}
                 onChange={(e) => setF({ ...f, descripcion: e.target.value.toUpperCase() })}
-                style={{ padding: 6, width: '100%' }}
               />
             </label>
             {CAMPOS_NUMERICOS.map(([campo, etiqueta, obligatorio]) => (
-              <label key={campo}>
-                <span style={{ display: 'block', fontSize: 12 }}>
+              <label className="field" key={campo}>
+                <span>
                   {etiqueta}
                   {obligatorio ? '' : ' (opcional)'}
                 </span>
@@ -123,27 +122,27 @@ export default function SeccionProductosCredito({ apiUrl, token, puedeEditar }) 
                   required={obligatorio}
                   value={f[campo]}
                   onChange={(e) => setF({ ...f, [campo]: e.target.value })}
-                  style={{ padding: 6, width: '100%' }}
                 />
               </label>
             ))}
-            <label>
+            <label className="field field--checkbox">
               <input type="checkbox" checked={f.activo} onChange={(e) => setF({ ...f, activo: e.target.checked })} />{' '}
               Activo
             </label>
           </div>
-          <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
-            <button type="submit" disabled={guardando} style={{ padding: '6px 16px' }}>
+          <div className="form-actions">
+            <button className="button button--primary" type="submit" disabled={guardando}>
               {guardando ? 'Guardando...' : 'Guardar'}
             </button>
-            <button type="button" onClick={() => setFormulario(null)} style={{ padding: '6px 16px' }}>
+            <button className="button button--secondary" type="button" onClick={() => setFormulario(null)}>
               Cancelar
             </button>
           </div>
         </form>
       )}
 
-      <table border="1" cellPadding="6" style={{ borderCollapse: 'collapse', marginTop: 16, width: '100%' }}>
+      <div className="table-scroll">
+      <table className="data-table">
         <thead>
           <tr>
             <th>Clave</th>
@@ -170,7 +169,7 @@ export default function SeccionProductosCredito({ apiUrl, token, puedeEditar }) 
               <td>{p.activo ? 'Activo' : 'Inactivo'}</td>
               {puedeEditar && (
                 <td>
-                  <button onClick={() => abrir(p)} disabled={!!formulario} style={{ padding: '2px 10px' }}>
+                  <button className="text-action" type="button" onClick={() => abrir(p)} disabled={!!formulario}>
                     Editar
                   </button>
                 </td>
@@ -179,6 +178,7 @@ export default function SeccionProductosCredito({ apiUrl, token, puedeEditar }) 
           ))}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }

@@ -31,12 +31,12 @@ export function formatearMonto(monto) {
 /** Tabla de dos columnas (etiqueta, valor) para el detalle de un registro. */
 export function TablaDetalle({ campos, registro }) {
   return (
-    <table cellPadding="4">
+    <table className="detail-table">
       <tbody>
         {campos.map(([campo, etiqueta, formatear]) => (
           <tr key={campo}>
-            <td style={{ fontWeight: 'bold', verticalAlign: 'top' }}>{etiqueta}</td>
-            <td style={{ whiteSpace: 'pre-wrap' }}>
+            <td className="detail-table__label">{etiqueta}</td>
+            <td className="detail-table__value">
               {valorMostrable(formatear ? formatear(registro[campo]) : registro[campo])}
             </td>
           </tr>

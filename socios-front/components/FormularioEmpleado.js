@@ -61,10 +61,10 @@ function mensajeDeError(data, porDefecto) {
 
 function Campo({ etiqueta, obligatorio, children }) {
   return (
-    <label style={{ display: 'flex', flexDirection: 'column', fontSize: 12, gap: 2 }}>
+    <label className="field">
       <span>
         {etiqueta}
-        {obligatorio && <span style={{ color: 'crimson' }}> *</span>}
+        {obligatorio && <span className="required-mark"> *</span>}
       </span>
       {children}
     </label>
@@ -73,7 +73,6 @@ function Campo({ etiqueta, obligatorio, children }) {
 
 const estiloInput = { padding: 6, fontSize: 14 };
 const estiloGrid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 };
-const estiloNota = { fontSize: 12, marginTop: 0, color: '#555' };
 
 export default function FormularioEmpleado({ apiUrl, token, empleado, onGuardado, onCancelar }) {
   const esEdicion = !!empleado;
@@ -106,6 +105,7 @@ export default function FormularioEmpleado({ apiUrl, token, empleado, onGuardado
       <input
         value={f[campo]}
         onChange={set(campo, mayusculas)}
+        className="field-control"
         style={estiloInput}
         required={obligatorio}
         {...props}
@@ -141,13 +141,13 @@ export default function FormularioEmpleado({ apiUrl, token, empleado, onGuardado
   return (
     <form
       onSubmit={handleSubmit}
-      style={{ border: '1px solid #ccc', borderRadius: 4, padding: 16, marginTop: 16, background: '#fafafa' }}
+      className="surface-form"
     >
-      <h2 style={{ marginTop: 0 }}>
+      <h2>
         {esEdicion ? `Editar empleado ${empleado.numeroEmpleado}` : 'Alta de empleado'}
       </h2>
-      <p style={estiloNota}>
-        <span style={{ color: 'crimson' }}>*</span> Obligatorio. La Matriz PLD cruza a los empleados contra listas por
+      <p className="form-note">
+        <span className="required-mark">*</span> Obligatorio. La Matriz PLD cruza a los empleados contra listas por
         nombre, CURP y RFC.
       </p>
 
@@ -174,7 +174,7 @@ export default function FormularioEmpleado({ apiUrl, token, empleado, onGuardado
         {input('sucursal', 'Sucursal')}
         {input('fechaIngreso', 'Fecha de ingreso', { type: 'date' })}
         <Campo etiqueta="Cuenta de acceso">
-          <select value={f.usuarioId} onChange={set('usuarioId')} style={estiloInput}>
+          <select value={f.usuarioId} onChange={set('usuarioId')} className="field-control" style={estiloInput}>
             <option value="">Sin cuenta</option>
             {cuentas.map((c) => (
               <option key={c.id} value={c.id}>
@@ -197,6 +197,7 @@ export default function FormularioEmpleado({ apiUrl, token, empleado, onGuardado
             step={1}
             value={f.domicilio.localidadId}
             onChange={setDomicilio('localidadId')}
+            className="field-control"
             style={estiloInput}
           />
         </Campo>
@@ -214,6 +215,7 @@ export default function FormularioEmpleado({ apiUrl, token, empleado, onGuardado
             <input
               value={f.domicilio[campo]}
               onChange={setDomicilio(campo)}
+              className="field-control"
               style={estiloInput}
               {...(campo === 'codigoPostal' ? { pattern: '\\d{5}', maxLength: 5, inputMode: 'numeric' } : {})}
             />
@@ -221,13 +223,13 @@ export default function FormularioEmpleado({ apiUrl, token, empleado, onGuardado
         ))}
       </div>
 
-      {error && <p style={{ color: 'crimson', whiteSpace: 'pre-wrap' }}>{error}</p>}
+      {error && <p className="notice notice--error" role="alert">{error}</p>}
 
-      <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-        <button type="submit" disabled={guardando} style={{ padding: '6px 16px' }}>
+      <div className="form-actions">
+        <button className="button button--primary" type="submit" disabled={guardando}>
           {guardando ? 'Guardando...' : esEdicion ? 'Guardar cambios' : 'Dar de alta'}
         </button>
-        <button type="button" onClick={onCancelar} disabled={guardando} style={{ padding: '6px 16px' }}>
+        <button className="button button--secondary" type="button" onClick={onCancelar} disabled={guardando}>
           Cancelar
         </button>
       </div>

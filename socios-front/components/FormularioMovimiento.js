@@ -20,10 +20,10 @@ function mensajeDeError(data, porDefecto) {
 
 function Campo({ etiqueta, obligatorio, children }) {
   return (
-    <label style={{ display: 'flex', flexDirection: 'column', fontSize: 12, gap: 2 }}>
+    <label className="field">
       <span>
         {etiqueta}
-        {obligatorio && <span style={{ color: 'crimson' }}> *</span>}
+        {obligatorio && <span className="required-mark"> *</span>}
       </span>
       {children}
     </label>
@@ -32,7 +32,6 @@ function Campo({ etiqueta, obligatorio, children }) {
 
 const estiloInput = { padding: 6, fontSize: 14 };
 const estiloGrid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 };
-const estiloNota = { fontSize: 12, marginTop: 0, color: '#555' };
 
 const INICIAL = {
   tipoMovimiento: TIPOS_MOVIMIENTO[0],
@@ -103,13 +102,13 @@ export default function FormularioMovimiento({ apiUrl, token, acreditado, onCerr
   return (
     <form
       onSubmit={handleSubmit}
-      style={{ border: '1px solid #ccc', borderRadius: 4, padding: 16, marginTop: 16, background: '#fafafa' }}
+      className="surface-form"
     >
-      <h2 style={{ marginTop: 0 }}>Crear alerta · {nombreDe(acreditado)}</h2>
-      <p style={estiloNota}>
+      <h2>Crear alerta · {nombreDe(acreditado)}</h2>
+      <p className="form-note">
         Registra un movimiento de caja y lo manda a la Matriz PLD. Las alertas las genera la Matriz según las reglas
-        activas de cada SOFOM; si ninguna regla aplica, el movimiento queda registrado sin alerta.{' '}
-        <span style={{ color: 'crimson' }}>*</span> Obligatorio.
+        activas de la SOFOM conectada; si ninguna regla aplica, el movimiento queda registrado sin alerta.{' '}
+        <span className="required-mark">*</span> Obligatorio.
       </p>
 
       <h3>Movimiento</h3>
@@ -165,7 +164,7 @@ export default function FormularioMovimiento({ apiUrl, token, acreditado, onCerr
       </div>
 
       <h3>Quién paga (si no es el titular)</h3>
-      <p style={estiloNota}>
+      <p className="form-note">
         Si paga alguien que no es el titular ni un tercero declarado en su perfil, la Matriz genera la alerta de tercero
         no declarado (regla 19).
       </p>
@@ -194,12 +193,12 @@ export default function FormularioMovimiento({ apiUrl, token, acreditado, onCerr
             {f.moneda === 'MXN' ? '' : f.moneda})
           </h3>
           {evaluacion.requiereAutorizacion && (
-            <p style={{ color: '#b45309' }}>La operación queda en espera de autorización.</p>
+            <p className="notice notice--warning">La operación queda en espera de autorización.</p>
           )}
           {evaluacion.alertas.length === 0 ? (
             <p>La Matriz PLD no generó alertas con este movimiento.</p>
           ) : (
-            <table border="1" cellPadding="6" style={{ borderCollapse: 'collapse', width: '100%' }}>
+            <table className="data-table">
               <thead>
                 <tr>
                   <th>Folio de alerta</th>
@@ -219,30 +218,21 @@ export default function FormularioMovimiento({ apiUrl, token, acreditado, onCerr
           {evaluacion.advertencias?.length > 0 && (
             <>
               <h4>Avisos de la Matriz</h4>
-              <ul style={{ fontSize: 12, color: '#555' }}>
+              <ul className="notice-list">
                 {evaluacion.advertencias.map((a) => (
                   <li key={a}>{a}</li>
                 ))}
               </ul>
             </>
           )}
-          {resultado.replicas?.some((r) => !r.ok) && (
-            <p style={{ color: 'crimson', fontSize: 12 }}>
-              No se pudo replicar a:{' '}
-              {resultado.replicas
-                .filter((r) => !r.ok)
-                .map((r) => r.tenantId)
-                .join(', ')}
-            </p>
-          )}
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-        <button type="submit" disabled={enviando} style={{ padding: '6px 16px' }}>
+      <div className="form-actions">
+        <button className="button button--primary" type="submit" disabled={enviando}>
           {enviando ? 'Enviando...' : resultado ? 'Registrar otro movimiento' : 'Registrar movimiento'}
         </button>
-        <button type="button" onClick={onCerrar} disabled={enviando} style={{ padding: '6px 16px' }}>
+        <button className="button button--secondary" type="button" onClick={onCerrar} disabled={enviando}>
           Cerrar
         </button>
       </div>

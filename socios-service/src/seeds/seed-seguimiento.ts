@@ -105,7 +105,7 @@ async function run() {
     entities: [Usuario, Empleado, Acreditado, PersonaRelacionada],
   });
   await dataSource.initialize();
-  const sofoms = PldCajaClient.todosDesdeEntorno();
+  const sofoms = [await PldCajaClient.desdeConexionGuardada(dataSource)];
   let fallidos = 0;
   try {
     for (const caso of casos) {

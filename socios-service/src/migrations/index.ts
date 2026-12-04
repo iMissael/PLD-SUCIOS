@@ -9,6 +9,7 @@ import { LocalidadIdDomicilioUsuario1792600004000 } from './1792600004000-Locali
 import { SepararEmpleadosDeUsuarios1792600005000 } from './1792600005000-SepararEmpleadosDeUsuarios';
 import { PerfilTransaccionalAcreditados1792600006000 } from './1792600006000-PerfilTransaccionalAcreditados';
 import { ProductosCredito1792600007000 } from './1792600007000-ProductosCredito';
+import { ConexionPld1792600008000 } from './1792600008000-ConexionPld';
 
 export const MIGRACIONES = [
   CreateInitialTables1758170000000,
@@ -22,4 +23,5 @@ export const MIGRACIONES = [
   SepararEmpleadosDeUsuarios1792600005000,
   PerfilTransaccionalAcreditados1792600006000,
   ProductosCredito1792600007000,
+  ConexionPld1792600008000,
 ];

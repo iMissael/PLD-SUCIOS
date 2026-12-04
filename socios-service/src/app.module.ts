@@ -13,6 +13,8 @@ import { EmpleadosModule } from './empleados/empleados.module';
 import { PersonasRelacionadasModule } from './personas-relacionadas/personas-relacionadas.module';
 import { AuthModule } from './auth/auth.module';
 import { CajaModule } from './caja/caja.module';
+import { ConexionPld } from './conexion-pld/conexion-pld.entity';
+import { ConexionPldModule } from './conexion-pld/conexion-pld.module';
 import { AppController } from './app.controller';
 import { MIGRACIONES } from './migrations';
 
@@ -27,7 +29,7 @@ import { MIGRACIONES } from './migrations';
       username: process.env.DB_USER ?? 'postgres',
       password: process.env.DB_PASSWORD ?? 'postgrespassword',
       database: process.env.DB_NAME ?? 'socios_db',
-      entities: [Usuario, Empleado, Acreditado, PersonaRelacionada, ProductoCredito],
+      entities: [Usuario, Empleado, Acreditado, PersonaRelacionada, ProductoCredito, ConexionPld],
       // Nunca auto-sync (evita migraciones destructivas generadas automáticamente);
       // las migraciones escritas a mano se aplican al arrancar.
       synchronize: false,
@@ -40,6 +42,7 @@ import { MIGRACIONES } from './migrations';
     PersonasRelacionadasModule,
     AuthModule,
     CajaModule,
+    ConexionPldModule,
     ProductosCreditoModule,
   ],
 })

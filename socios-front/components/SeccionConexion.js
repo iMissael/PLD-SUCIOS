@@ -1,0 +1,174 @@
+import React, { useEffect, useState } from 'react';
+
+// Conexión con la SOFOM en la Matriz PLD (client_credentials). La caja manda los movimientos con ella.
+// El secreto nunca regresa del servicio: si ya hay uno guardado, dejar el campo vacío lo conserva.
+
+const VACIA = { url: '', tenantId: '', clientId: '', clientSecret: '' };
+
+function mensajeDeError(data, porDefecto) {
+  const m = data?.message;
+  if (Array.isArray(m)) return m.join('\n');
+  const detalle = data?.detalle;
+  const deLaMatriz =
+    typeof detalle === 'string' ? detalle : detalle?.detail || detalle?.error_description || detalle?.title;
+  if (deLaMatriz) return `Matriz PLD: ${deLaMatriz}`;
+  if (data?.status) return `Matriz PLD respondió ${data.status}`;
+  return m || porDefecto;
+}
+
+export default function SeccionConexion({ apiUrl, token }) {
+  const [f, setF] = useState(VACIA);
+  const [guardada, setGuardada] = useState(null);
+  const [cargando, setCargando] = useState(true);
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState('');
+  const [aviso, setAviso] = useState('');
+
+  const encabezados = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+
+  useEffect(() => {
+    let vigente = true;
+    (async () => {
+      try {
+        const res = await fetch(`${apiUrl}/conexion-pld`, { headers: encabezados });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(mensajeDeError(data, 'No se pudo cargar la conexión'));
+        if (!vigente) return;
+        setGuardada(data);
+        setF({ url: data.url ?? '', tenantId: data.tenantId ?? '', clientId: data.clientId ?? '', clientSecret: '' });
+      } catch (err) {
+        if (vigente) setError(err.message);
+      } finally {
+        if (vigente) setCargando(false);
+      }
+    })();
+    return () => {
+      vigente = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [apiUrl, token]);
+
+  const set = (campo) => (e) => setF((prev) => ({ ...prev, [campo]: e.target.value }));
+
+  async function guardar(e) {
+    e.preventDefault();
+    setError('');
+    setAviso('');
+    setOcupado(true);
+    try {
+      const cuerpo = { url: f.url.trim(), tenantId: f.tenantId.trim(), clientId: f.clientId.trim() };
+      if (f.clientSecret.trim()) cuerpo.clientSecret = f.clientSecret;
+      const res = await fetch(`${apiUrl}/conexion-pld`, {
+        method: 'PUT',
+        headers: encabezados,
+        body: JSON.stringify(cuerpo),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(mensajeDeError(data, 'No se pudo guardar la conexión'));
+      setGuardada(data);
+      setF((prev) => ({ ...prev, clientSecret: '' }));
+      setAviso('Conexión guardada. Usa "Probar conexión" para confirmar las credenciales.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function probar() {
+    setError('');
+    setAviso('');
+    setOcupado(true);
+    try {
+      const res = await fetch(`${apiUrl}/conexion-pld/prueba`, { method: 'POST', headers: encabezados });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(mensajeDeError(data, 'La Matriz PLD no aceptó las credenciales'));
+      setAviso(`Conexión correcta: la Matriz PLD entregó un token para la SOFOM ${data.tenantId}.`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  if (cargando) return <p className="form-note">Cargando conexión…</p>;
+
+  const configurada = guardada?.configurada;
+
+  return (
+    <form onSubmit={guardar} className="surface-form" autoComplete="off">
+      <h2>Conexión con SOFOM</h2>
+      <p className="form-note">
+        Credenciales del satélite en la Matriz PLD (OAuth2 client_credentials). La caja manda los movimientos a esta
+        SOFOM. <span className="required-mark">*</span> Obligatorio.
+      </p>
+      {!configurada && (
+        <p className="notice notice--warning">
+          Todavía no hay conexión: la caja no puede mandar movimientos hasta que la captures.
+        </p>
+      )}
+
+      <label className="field">
+        <span>
+          URL de la Matriz PLD<span className="required-mark"> *</span>
+        </span>
+        <input
+          type="url"
+          value={f.url}
+          onChange={set('url')}
+          placeholder="http://localhost:8080/sicanetsc/pld"
+          required
+        />
+      </label>
+      <label className="field">
+        <span>
+          Tenant de la SOFOM<span className="required-mark"> *</span>
+        </span>
+        <input value={f.tenantId} onChange={set('tenantId')} maxLength={100} required />
+      </label>
+      <label className="field">
+        <span>
+          Client ID<span className="required-mark"> *</span>
+        </span>
+        <input value={f.clientId} onChange={set('clientId')} maxLength={200} required />
+      </label>
+      <label className="field">
+        <span>
+          Client secret{!guardada?.tieneSecreto && <span className="required-mark"> *</span>}
+        </span>
+        <input
+          type="password"
+          autoComplete="new-password"
+          value={f.clientSecret}
+          onChange={set('clientSecret')}
+          maxLength={500}
+          placeholder={guardada?.tieneSecreto ? 'Guardado · déjalo vacío para conservarlo' : ''}
+          required={!guardada?.tieneSecreto}
+        />
+      </label>
+
+      {configurada && guardada.actualizadoEn && (
+        <p className="form-note">Última actualización: {new Date(guardada.actualizadoEn).toLocaleString('es-MX')}</p>
+      )}
+      {error && (
+        <p className="notice notice--error" role="alert" style={{ whiteSpace: 'pre-wrap' }}>
+          {error}
+        </p>
+      )}
+      {aviso && (
+        <p className="notice" role="status">
+          {aviso}
+        </p>
+      )}
+
+      <div className="form-actions">
+        <button className="button button--primary" type="submit" disabled={ocupado}>
+          {ocupado ? 'Guardando…' : 'Guardar conexión'}
+        </button>
+        <button className="button button--secondary" type="button" onClick={probar} disabled={ocupado || !configurada}>
+          Probar conexión
+        </button>
+      </div>
+    </form>
+  );
+}
