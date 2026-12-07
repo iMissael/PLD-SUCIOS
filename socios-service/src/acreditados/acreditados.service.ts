@@ -6,7 +6,7 @@ import {
 import { randomUUID } from 'crypto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { isUUID } from 'class-validator';
-import { FindOptionsWhere, Repository } from 'typeorm';
+import { FindOptionsWhere, MoreThan, Repository } from 'typeorm';
 import { fechaNacimientoDeCurp } from '../common/curp/curp';
 import { Acreditado, TipoPersona } from './entities/acreditado.entity';
 import { CreateAcreditadoDto } from './dto/create-acreditado.dto';
@@ -24,6 +24,8 @@ const CAMPOS_EVALUACION = [
   'domicilio',
   'creditoSolicitado',
 ] as const;
+
+const LIMITE_MAXIMO_PAGINA = 1000;
 
 @Injectable()
 export class AcreditadosService {
@@ -49,6 +51,22 @@ export class AcreditadosService {
 
   findAll(): Promise<Acreditado[]> {
     return this.acreditadosRepo.find({ relations: ['personasRelacionadas'] });
+  }
+
+  /** Página por cursor: los acreditados con código mayor a `despuesDe`, en orden de código. */
+  findPagina(despuesDe: string | undefined, limite: string): Promise<Acreditado[]> {
+    const tamanio = Number(limite);
+    if (!Number.isInteger(tamanio) || tamanio < 1 || tamanio > LIMITE_MAXIMO_PAGINA) {
+      throw new BadRequestException(
+        `limite debe ser un entero entre 1 y ${LIMITE_MAXIMO_PAGINA}`,
+      );
+    }
+    const cursor = despuesDe?.trim();
+    return this.acreditadosRepo.find({
+      where: cursor ? { codigo: MoreThan(cursor) } : {},
+      order: { codigo: 'ASC' },
+      take: tamanio,
+    });
   }
 
   async findOne(id: string): Promise<Acreditado> {

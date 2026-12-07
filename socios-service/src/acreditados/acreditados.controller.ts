@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -25,11 +26,21 @@ export class AcreditadosController {
     return this.present(await this.acreditadosService.create(dto));
   }
 
+  /**
+   * Sin parámetros, todos los acreditados con sus personas relacionadas. Con `limite`, una página ordenada por
+   * código, de los que siguen después de `despuesDe` y sin personas relacionadas: es lo que pide el barrido de
+   * listas de la Matriz PLD para no traer toda la cartera en una sola respuesta.
+   */
   @Get()
-  async findAll() {
-    return (await this.acreditadosService.findAll()).map((acreditado) =>
-      this.present(acreditado),
-    );
+  async findAll(
+    @Query('despuesDe') despuesDe?: string,
+    @Query('limite') limite?: string,
+  ) {
+    const acreditados =
+      limite === undefined
+        ? await this.acreditadosService.findAll()
+        : await this.acreditadosService.findPagina(despuesDe, limite);
+    return acreditados.map((acreditado) => this.present(acreditado));
   }
 
   @Get(':id')
