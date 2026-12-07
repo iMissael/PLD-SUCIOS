@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import SeccionAcreditados from '../components/SeccionAcreditados';
 import SeccionCaja from '../components/SeccionCaja';
+import SeccionCapturaPerfil from '../components/SeccionCapturaPerfil';
 import SeccionConexion from '../components/SeccionConexion';
 import SeccionEmpleados from '../components/SeccionEmpleados';
 import SeccionProductosCredito from '../components/SeccionProductosCredito';
@@ -45,6 +46,7 @@ export default function Home() {
   // capturada en Conexión con SOFOM. Caja y Conexión son solo de ADMIN, como su API.
   const pestanas = [
     ['ejecutivo', 'Ejecutivo'],
+    ['perfil', 'Perfil transaccional'],
     ...(rol === 'ADMIN' ? [['caja', 'Caja']] : []),
     ...(ROLES_EMPLEADOS.includes(rol) ? [['empleados', 'Empleados']] : []),
     ...(ROLES_EMPLEADOS.includes(rol) ? [['productos', 'Productos de crédito']] : []),
@@ -53,6 +55,7 @@ export default function Home() {
   const pestanaActiva = pestanas.find(([clave]) => clave === pestana);
   const descripcionPestana = {
     ejecutivo: 'Alta y edición de acreditados con su perfil transaccional.',
+    perfil: 'Captura el perfil transaccional de los clientes registrados; la Matriz PLD lo usa para evaluarlos.',
     caja: 'Registra movimientos de caja y los manda a la Matriz PLD.',
     conexion: 'Credenciales de la SOFOM en la Matriz PLD.',
     empleados: 'Consulta los datos y las cuentas del personal.',
@@ -153,6 +156,7 @@ export default function Home() {
                 </div>
               </div>
               {pestana === 'ejecutivo' && <SeccionAcreditados apiUrl={API_URL} token={sesion.token} />}
+              {pestana === 'perfil' && <SeccionCapturaPerfil apiUrl={API_URL} token={sesion.token} />}
               {pestana === 'caja' && (
                 <SeccionCaja apiUrl={API_URL} token={sesion.token} onIrAConexion={() => setPestana('conexion')} />
               )}

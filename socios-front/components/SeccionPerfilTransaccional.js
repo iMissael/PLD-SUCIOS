@@ -277,7 +277,7 @@ export default function SeccionPerfilTransaccional({ value, onChange }) {
                 <td>{etiquetaPeriodicidad(l.periodicidad)}</td>
                 <td>{l.numeroOperacionesMes}</td>
                 <td>
-                  {formatearMonto(l.importe)} {value.moneda}
+                  {formatearMonto(Number(l.importe))} {value.moneda}
                 </td>
                 <td>{etiquetaFormas(l.formasPago)}</td>
                 <td>

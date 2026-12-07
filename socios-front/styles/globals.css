@@ -480,6 +480,11 @@ select {
   gap: 18px;
 }
 
+/* Captura de perfil: el cliente a la izquierda y su perfil a la derecha. */
+.registry-layout--perfil {
+  grid-template-columns: minmax(300px, 0.75fr) minmax(0, 1.85fr);
+}
+
 .table-scroll {
   width: 100%;
   min-width: 0;
