@@ -6,6 +6,7 @@ import type { AutorizacionPld, OperacionPld } from './pld-caja.client';
 /** Datos del movimiento que no salen del acreditado. */
 export interface Movimiento {
   tipoMovimiento: string;
+  tipoGarantia?: string;
   importe: number;
   moneda?: string;
   formaPago?: string;
@@ -47,6 +48,7 @@ export function operacionPld(acreditado: Acreditado, m: Movimiento): OperacionPl
   return {
     folioOperacion: m.folioOperacion ?? nuevoFolio(),
     tipoMovimiento: m.tipoMovimiento,
+    tipoGarantia: m.tipoGarantia,
     acreditadoReferencia: acreditado.codigo,
     acreditadoNumero: m.acreditadoNumero ?? numeroDeReferencia(acreditado.codigo),
     referenciaCredito: m.referenciaCredito ?? acreditado.creditoSolicitado?.referencia,

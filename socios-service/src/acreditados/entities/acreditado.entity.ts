@@ -43,12 +43,24 @@ export interface HistorialCrediticio {
   estatus: string;
 }
 
-export interface PerfilTransaccional {
-  disponibilidad: number;
-  moneda?: string;
+export interface LineaPerfil {
+  tipoOperacion: string;
+  tipoGarantia?: string;
+  periodicidad: string;
   numeroOperacionesMes: number;
-  periodicidad?: string;
+  importe: number;
   formasPago: string[];
+}
+
+export interface PerfilTransaccional {
+  /** Lo declarado por tipo de operación; sin líneas vale el bloque general para los abonos. */
+  lineas?: LineaPerfil[];
+  pretendePrepagos?: boolean;
+  disponibilidad?: number;
+  moneda?: string;
+  numeroOperacionesMes?: number;
+  periodicidad?: string;
+  formasPago?: string[];
   naturalezaCredito?: string;
   tipoCredito?: string;
   actividadEconomica?: string;

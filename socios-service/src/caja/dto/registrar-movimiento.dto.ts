@@ -1,4 +1,16 @@
-import { IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsDateString,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Min,
+  ValidateIf,
+} from 'class-validator';
+import { GARANTIA_LIQUIDA, TIPOS_GARANTIA, TIPOS_OPERACION } from '../../acreditados/catalogos-perfil';
 
 /** Movimiento de caja que se manda a la Matriz PLD para evaluarlo. */
 export class RegistrarMovimientoDto {
@@ -6,9 +18,13 @@ export class RegistrarMovimientoDto {
   @IsString()
   acreditadoId: string;
 
-  @IsString()
-  @MaxLength(100)
+  @IsIn(TIPOS_OPERACION)
   tipoMovimiento: string;
+
+  /** Solo en garantía líquida: elige la línea del perfil con que la Matriz lo compara. */
+  @ValidateIf((m: RegistrarMovimientoDto) => m.tipoMovimiento === GARANTIA_LIQUIDA)
+  @IsIn(TIPOS_GARANTIA, { message: 'tipoGarantia es obligatorio en garantía líquida: GARANTIA EXHIBIDA o GARANTIA ADICIONAL' })
+  tipoGarantia?: string;
 
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)

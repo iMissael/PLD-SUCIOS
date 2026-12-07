@@ -205,13 +205,20 @@ POST /conexion-pld/prueba   # pide un token a la Matriz con lo guardado
 # 1. Movimiento: toma del acreditado nombre, RFC, tipo de persona y crédito.
 POST /caja/movimientos
 { "acreditadoId": "001-00270-02", "tipoMovimiento": "GARANTÍA LÍQUIDA",
-  "importe": 4000000, "moneda": "MXN", "formaPago": "E" }
+  "tipoGarantia": "GARANTIA EXHIBIDA", "importe": 4000000, "moneda": "MXN", "formaPago": "E" }
 # → { folioOperacion, operacion, evaluacion: { requiereAutorizacion, alertas, ... } }
 
 # 2. Si requiereAutorizacion: la decisión de caja (empleados por id o número).
 POST /caja/movimientos/{folioOperacion}/autorizacion
 { "estatus": "AUTORIZADO", "solicitanteId": "EMP-0001", "autorizanteId": "EMP-0002" }
 ```
+
+Los tipos de movimiento son los tipos de operación del perfil transaccional: `ABONO A CRÉDITO`,
+`DESEMBOLSO`, `GARANTÍA LÍQUIDA`, `OTROS INGRESOS` e `INVERSIONES`; en garantía líquida
+`tipoGarantia` (`GARANTIA EXHIBIDA` o `GARANTIA ADICIONAL`) es obligatorio. El ejecutivo
+declara el perfil por líneas (`perfilTransaccional.lineas`: tipo de operación, tipo de
+garantía, periodicidad, operaciones por mes, importe mensual y formas de pago) y la Matriz
+compara cada movimiento con la línea de su tipo.
 
 `pnpm run seed:caja [codigoAcreditado]` manda tres movimientos (autorizado,
 rechazado y cancelado) del acreditado `001-00270-02` para la Revisión de Alertas

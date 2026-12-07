@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { formatearMonto } from '../lib/formato';
+import { GARANTIA_LIQUIDA, TIPOS_GARANTIA, TIPOS_OPERACION } from '../lib/catalogosPld';
 
 // Movimiento de caja que se manda a la Matriz PLD: las alertas las genera la Matriz según las reglas activas de la
-// SOFOM. Mismos campos que valida la API (registrar-movimiento.dto.ts).
-const TIPOS_MOVIMIENTO = ['ABONO A CRÉDITO', 'GARANTÍA LÍQUIDA', 'PAGO DE COMISIÓN', 'DEPÓSITO'];
+// SOFOM. Mismos campos que valida la API (registrar-movimiento.dto.ts). Los tipos de movimiento son los tipos de
+// operación del perfil: la Matriz compara el movimiento con la línea del perfil de su tipo.
+const TIPOS_MOVIMIENTO = TIPOS_OPERACION;
 const PATRON_RFC = '[A-ZÑ&]{3,4}\\d{6}[A-Z\\d]{0,3}';
 
 const vacio = (v) => v === null || v === undefined || String(v).trim() === '';
@@ -35,6 +37,7 @@ const estiloGrid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, mi
 
 const INICIAL = {
   tipoMovimiento: TIPOS_MOVIMIENTO[0],
+  tipoGarantia: TIPOS_GARANTIA[0],
   importe: '',
   moneda: 'MXN',
   formaPago: 'E',
@@ -54,6 +57,7 @@ function aPayload(acreditadoId, f) {
     moneda: f.moneda,
     formaPago: f.formaPago,
   };
+  if (f.tipoMovimiento === GARANTIA_LIQUIDA) p.tipoGarantia = f.tipoGarantia;
   for (const c of ['fecha', 'sucursal', 'pais', 'pagadorNombre', 'pagadorRfc']) {
     if (!vacio(f[c])) p[c] = String(f[c]).trim();
   }
@@ -122,6 +126,17 @@ export default function FormularioMovimiento({ apiUrl, token, acreditado, onCerr
             ))}
           </select>
         </Campo>
+        {f.tipoMovimiento === GARANTIA_LIQUIDA && (
+          <Campo etiqueta="Tipo de garantía" obligatorio>
+            <select value={f.tipoGarantia} onChange={set('tipoGarantia')} style={estiloInput}>
+              {TIPOS_GARANTIA.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </Campo>
+        )}
         <Campo etiqueta="Importe" obligatorio>
           <input
             type="number"

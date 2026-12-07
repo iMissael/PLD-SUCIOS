@@ -13,6 +13,8 @@ export interface ConfigPld {
 export interface OperacionPld {
   folioOperacion: string;
   tipoMovimiento: string;
+  /** Solo en garantía líquida: GARANTIA EXHIBIDA o GARANTIA ADICIONAL. */
+  tipoGarantia?: string;
   acreditadoReferencia: string;
   acreditadoNumero?: string;
   referenciaCredito?: string;

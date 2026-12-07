@@ -5,6 +5,7 @@ import {
   ESTATUS_CREDITO_ANTERIOR,
   ORIGENES_RECURSOS,
 } from '../lib/catalogosPld';
+import SeccionPerfilTransaccional, { perfilAFormulario, perfilAPayload } from './SeccionPerfilTransaccional';
 
 const TIPOS_PERSONA = [
   ['FISICA', 'Persona física'],
@@ -51,6 +52,7 @@ function aFormulario(acreditado) {
     domicilio: conCampos(['localidadId', ...CAMPOS_DOMICILIO], a.domicilio),
     credito: conCampos(CAMPOS_CREDITO, a.creditoSolicitado),
     historial: (a.historialCrediticio ?? []).map((h) => conCampos(CAMPOS_HISTORIAL, h)),
+    perfil: perfilAFormulario(a.perfilTransaccional),
   };
 }
 
@@ -82,6 +84,7 @@ function aPayload(f) {
     estatus: texto(h.estatus),
   }));
   p.tieneHistorial = p.historialCrediticio.length > 0;
+  p.perfilTransaccional = perfilAPayload(f.perfil);
   return p;
 }
 
@@ -404,6 +407,8 @@ export default function FormularioAcreditado({ apiUrl, token, acreditado, tiposC
       <button className="button button--secondary" type="button" onClick={agregarHistorial}>
         Agregar crédito anterior
       </button>
+
+      <SeccionPerfilTransaccional value={f.perfil} onChange={(perfil) => setF((prev) => ({ ...prev, perfil }))} />
 
       <h3>Perfil PLD</h3>
       <p className="form-note">Nivel de riesgo y PEP los calcula la Matriz al evaluar; aquí son solo de referencia.</p>

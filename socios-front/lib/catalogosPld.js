@@ -33,3 +33,26 @@ export function nombreCatalogo(catalogo, id) {
   const encontrado = catalogo.find(([valor]) => valor === Number(id));
   return encontrado ? `${id} · ${encontrado[1]}` : id;
 }
+
+// Perfil transaccional (socios-service/src/acreditados/catalogos-perfil.ts). Los tipos de operación son también los
+// tipos de movimiento de la caja: la Matriz compara cada movimiento con la línea del perfil de su mismo tipo.
+export const TIPOS_OPERACION = ['ABONO A CRÉDITO', 'DESEMBOLSO', 'GARANTÍA LÍQUIDA', 'OTROS INGRESOS', 'INVERSIONES'];
+export const GARANTIA_LIQUIDA = 'GARANTÍA LÍQUIDA';
+export const TIPOS_GARANTIA = ['GARANTIA EXHIBIDA', 'GARANTIA ADICIONAL'];
+export const PERIODICIDADES = [
+  ['PAGO UNICO', 'PAGO ÚNICO'],
+  'DIARIA',
+  'SEMANAL',
+  'CATORCENAL',
+  'QUINCENAL',
+  'MENSUAL',
+  'BIMESTRAL',
+  'TRIMESTRAL',
+  'SEMESTRAL',
+  'ANUAL',
+];
+export const FORMAS_PAGO = [
+  ['E', 'Efectivo'],
+  ['T', 'Transferencia'],
+  ['*', 'Otras'],
+];
