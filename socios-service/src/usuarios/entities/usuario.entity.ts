@@ -12,6 +12,10 @@ export enum RolUsuario {
   CONSULTA = 'CONSULTA',
 }
 
+/**
+ * Cuenta para entrar al sistema (login y rol). Los datos personales del empleado
+ * (CURP, RFC, domicilio) viven en `empleados`.
+ */
 @Entity('usuarios')
 export class Usuario {
   @PrimaryGeneratedColumn('uuid')

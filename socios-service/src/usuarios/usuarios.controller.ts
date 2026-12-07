@@ -14,7 +14,12 @@ import { UpdateUsuarioDto } from './dto/update-usuario.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
-import { RolUsuario } from './entities/usuario.entity';
+import { RolUsuario, Usuario } from './entities/usuario.entity';
+
+/** Nunca se devuelve el hash de la contraseña. */
+function sinPassword({ passwordHash: _passwordHash, ...usuario }: Usuario) {
+  return usuario;
+}
 
 @Controller('usuarios')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -23,26 +28,26 @@ export class UsuariosController {
 
   @Post()
   @Roles(RolUsuario.ADMIN)
-  create(@Body() dto: CreateUsuarioDto) {
-    return this.usuariosService.create(dto);
+  async create(@Body() dto: CreateUsuarioDto) {
+    return sinPassword(await this.usuariosService.create(dto));
   }
 
   @Get()
   @Roles(RolUsuario.ADMIN)
-  findAll() {
-    return this.usuariosService.findAll();
+  async findAll() {
+    return (await this.usuariosService.findAll()).map(sinPassword);
   }
 
   @Get(':id')
   @Roles(RolUsuario.ADMIN)
-  findOne(@Param('id') id: string) {
-    return this.usuariosService.findOne(id);
+  async findOne(@Param('id') id: string) {
+    return sinPassword(await this.usuariosService.findOne(id));
   }
 
   @Patch(':id')
   @Roles(RolUsuario.ADMIN)
-  update(@Param('id') id: string, @Body() dto: UpdateUsuarioDto) {
-    return this.usuariosService.update(id, dto);
+  async update(@Param('id') id: string, @Body() dto: UpdateUsuarioDto) {
+    return sinPassword(await this.usuariosService.update(id, dto));
   }
 
   @Delete(':id')

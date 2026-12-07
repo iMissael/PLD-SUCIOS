@@ -1,0 +1,31 @@
+import { Body, Controller, Get, HttpCode, Post, Put, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { Roles } from '../auth/roles.decorator';
+import { RolesGuard } from '../auth/roles.guard';
+import { RolUsuario } from '../usuarios/entities/usuario.entity';
+import { ConexionPldService } from './conexion-pld.service';
+import { GuardarConexionPldDto } from './dto/guardar-conexion-pld.dto';
+
+// Conexión con la SOFOM en la Matriz PLD: solo ADMIN la consulta y la cambia; el secreto nunca se devuelve.
+@Controller('conexion-pld')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(RolUsuario.ADMIN)
+export class ConexionPldController {
+  constructor(private readonly conexion: ConexionPldService) {}
+
+  @Get()
+  obtener() {
+    return this.conexion.obtener();
+  }
+
+  @Put()
+  guardar(@Body() dto: GuardarConexionPldDto) {
+    return this.conexion.guardar(dto);
+  }
+
+  @Post('prueba')
+  @HttpCode(200)
+  probar() {
+    return this.conexion.probar();
+  }
+}

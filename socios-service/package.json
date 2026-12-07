@@ -1,7 +1,7 @@
 {
-  "name": "socios-service",
+  "name": "acreditados-service",
   "version": "0.1.0",
-  "description": "Microservicio de pruebas: socios (clientes), usuarios y personas relacionadas (aval/conyuge)",
+  "description": "Microservicio de prueba: acreditados, usuarios y personas relacionadas",
   "private": true,
   "scripts": {
     "build": "nest build",
@@ -14,7 +14,10 @@
     "migration:run": "pnpm typeorm migration:run -d src/migrations/data-source.ts",
     "migration:revert": "pnpm typeorm migration:revert -d src/migrations/data-source.ts",
     "seed:admin": "ts-node -r tsconfig-paths/register src/seeds/seed-admin.ts",
-    "seed:data": "ts-node -r tsconfig-paths/register src/seeds/seed-data.ts"
+    "seed:data": "ts-node -r tsconfig-paths/register src/seeds/seed-data.ts",
+    "seed:caja": "ts-node -r tsconfig-paths/register src/seeds/seed-caja.ts",
+    "seed:seguimiento": "ts-node -r tsconfig-paths/register src/seeds/seed-seguimiento.ts",
+    "seed:alertas": "ts-node -r tsconfig-paths/register src/seeds/seed-alertas.ts"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.0",

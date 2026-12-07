@@ -9,6 +9,8 @@ async function bootstrap() {
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
+      // Un solo mensaje por campo (p. ej. "rfc es obligatorio" en vez de tres errores).
+      stopAtFirstError: true,
     }),
   );
   app.enableCors();
@@ -16,6 +18,6 @@ async function bootstrap() {
   const port = process.env.PORT ?? 3001;
   await app.listen(port);
   // eslint-disable-next-line no-console
-  console.log(`socios-service escuchando en http://localhost:${port}`);
+  console.log(`acreditados-service escuchando en http://localhost:${port}`);
 }
 bootstrap();
