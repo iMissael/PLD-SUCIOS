@@ -1,0 +1,87 @@
+# Una SOFOM de prueba = su módulo satélite (socios-service) + su panel (socios-front), cada una con su base.
+#
+#   docker compose up -d --build
+#
+# SOFOM A: satélite http://localhost:3011, panel http://localhost:4311
+# SOFOM B: satélite http://localhost:3012, panel http://localhost:4312
+#
+# En la Matriz, la "URL del Módulo Satélite" de cada SOFOM es la de su satélite. En el panel, "Conexión con SOFOM"
+# apunta a la Matriz como http://host.docker.internal:8080 (dentro del contenedor, localhost es el contenedor).
+#
+# Otra SOFOM: copia un bloque satelite-x / panel-x con otro puerto y otra base, y crea la base (ver
+# docker/postgres-init/crear-bases.sh).
+
+x-satelite: &satelite
+  build: ./socios-service
+  image: socios-service:local
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+
+x-satelite-env: &satelite-env
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_USER: postgres
+  DB_PASSWORD: ${SOFOMES_DB_PASSWORD:-postgrespassword}
+  JWT_SECRET: ${SOFOMES_JWT_SECRET:-cambia_este_secreto_en_dev}
+  SEMBRAR: "true"
+
+x-panel: &panel
+  build: ./socios-front
+  image: socios-front:local
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:15
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${SOFOMES_DB_PASSWORD:-postgrespassword}
+      BASES_SOFOM: socios_a socios_b
+    volumes:
+      - sofomes_pgdata:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  satelite-a:
+    <<: *satelite
+    environment:
+      <<: *satelite-env
+      DB_NAME: socios_a
+    ports:
+      - "3011:3001"
+
+  panel-a:
+    <<: *panel
+    environment:
+      API_URL: http://localhost:3011
+    ports:
+      - "4311:4300"
+    depends_on: [satelite-a]
+
+  satelite-b:
+    <<: *satelite
+    environment:
+      <<: *satelite-env
+      DB_NAME: socios_b
+    ports:
+      - "3012:3001"
+
+  panel-b:
+    <<: *panel
+    environment:
+      API_URL: http://localhost:3012
+    ports:
+      - "4312:4300"
+    depends_on: [satelite-b]
+
+volumes:
+  sofomes_pgdata:

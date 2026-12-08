@@ -6,12 +6,18 @@ import SeccionConexion from '../components/SeccionConexion';
 import SeccionEmpleados from '../components/SeccionEmpleados';
 import SeccionProductosCredito from '../components/SeccionProductosCredito';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+// El servicio de esta SOFOM se lee al atender la página (API_URL), así una misma imagen sirve para cualquier SOFOM.
+export function getServerSideProps() {
+  return {
+    props: { apiUrl: process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001' },
+  };
+}
 
 // La API deja consultar empleados a ADMIN y ANALISTA; solo ADMIN los modifica.
 const ROLES_EMPLEADOS = ['ADMIN', 'ANALISTA'];
 
-export default function Home() {
+export default function Home({ apiUrl }) {
+  const API_URL = apiUrl;
   const [email, setEmail] = useState('admin@acreditados-service.local');
   const [password, setPassword] = useState('Admin123!');
   // { token, usuario: { nombre, email, rol } } después del login.
