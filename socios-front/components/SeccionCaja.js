@@ -56,7 +56,7 @@ export default function SeccionCaja({ apiUrl, token, onIrAConexion }) {
     <div className="surface-form">
       <h2>Caja</h2>
       <p className="form-note">
-        Elige al acreditado y registra su movimiento; la Matriz PLD lo evalúa con las reglas activas de la SOFOM.
+        Elige al acreditado y registra su movimiento; la Matriz PLD lo evalúa con las alertas activas de la SOFOM.
       </p>
       {error && (
         <p className="notice notice--error" role="alert">

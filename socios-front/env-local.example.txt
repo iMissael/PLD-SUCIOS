@@ -1,2 +1,2 @@
-# URL del backend acreditados-service (NestJS)
-NEXT_PUBLIC_API_URL=http://localhost:3001
+# URL del backend acreditados-service (NestJS); se lee al atender la página
+API_URL=http://localhost:3001

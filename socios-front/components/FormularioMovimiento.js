@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { formatearMonto } from '../lib/formato';
 import { GARANTIA_LIQUIDA, TIPOS_GARANTIA, TIPOS_OPERACION } from '../lib/catalogosPld';
 
-// Movimiento de caja que se manda a la Matriz PLD: las alertas las genera la Matriz según las reglas activas de la
-// SOFOM. Mismos campos que valida la API (registrar-movimiento.dto.ts). Los tipos de movimiento son los tipos de
+// Movimiento de caja que se manda a la Matriz PLD: la Matriz genera las alertas que la SOFOM tenga
+// activas. Mismos campos que valida la API (registrar-movimiento.dto.ts). Los tipos de movimiento son los tipos de
 // operación del perfil: la Matriz compara el movimiento con la línea del perfil de su tipo.
 const TIPOS_MOVIMIENTO = TIPOS_OPERACION;
 const PATRON_RFC = '[A-ZÑ&]{3,4}\\d{6}[A-Z\\d]{0,3}';
@@ -110,8 +110,8 @@ export default function FormularioMovimiento({ apiUrl, token, acreditado, onCerr
     >
       <h2>Crear alerta · {nombreDe(acreditado)}</h2>
       <p className="form-note">
-        Registra un movimiento de caja y lo manda a la Matriz PLD. Las alertas las genera la Matriz según las reglas
-        activas de la SOFOM conectada; si ninguna regla aplica, el movimiento queda registrado sin alerta.{' '}
+        Registra un movimiento de caja y lo manda a la Matriz PLD. La Matriz genera las alertas que la SOFOM conectada
+        tenga activas y que apliquen al movimiento; si ninguna aplica, el movimiento queda registrado sin alerta.{' '}
         <span className="required-mark">*</span> Obligatorio.
       </p>
 
@@ -181,7 +181,7 @@ export default function FormularioMovimiento({ apiUrl, token, acreditado, onCerr
       <h3>Quién paga (si no es el titular)</h3>
       <p className="form-note">
         Si paga alguien que no es el titular ni un tercero declarado en su perfil, la Matriz genera la alerta de tercero
-        no declarado (regla 19).
+        no declarado (alerta 19).
       </p>
       <div style={estiloGrid}>
         <Campo etiqueta="Nombre de quien paga">

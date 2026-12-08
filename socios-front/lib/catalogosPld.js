@@ -39,18 +39,34 @@ export function nombreCatalogo(catalogo, id) {
 export const TIPOS_OPERACION = ['ABONO A CRÉDITO', 'DESEMBOLSO', 'GARANTÍA LÍQUIDA', 'OTROS INGRESOS', 'INVERSIONES'];
 export const GARANTIA_LIQUIDA = 'GARANTÍA LÍQUIDA';
 export const TIPOS_GARANTIA = ['GARANTIA EXHIBIDA', 'GARANTIA ADICIONAL'];
+// Mismo orden y nombres que el catálogo de Sicanet; el valor guardado de DIARIO sigue siendo DIARIA.
 export const PERIODICIDADES = [
-  ['PAGO UNICO', 'PAGO ÚNICO'],
-  'DIARIA',
+  ['DIARIA', 'DIARIO'],
   'SEMANAL',
   'CATORCENAL',
   'QUINCENAL',
+  'QUINCENAL QYF',
   'MENSUAL',
+  'MENSUAL MISMO DIA',
+  'MENSUAL FIN DE MES',
   'BIMESTRAL',
   'TRIMESTRAL',
+  'CUATRIMESTRE',
   'SEMESTRAL',
   'ANUAL',
+  ['PAGO UNICO', 'PAGO ÚNICO'],
+  '3 DIAS',
+  'MARTES Y VIERNES',
+  'VIERNES',
 ];
+// Opciones de los datos generales del perfil. Son texto libre para PLD: con OTRO se escribe cualquier otro valor.
+export const TIPOS_CREDITO = ['CRÉDITO SIMPLE', 'CRÉDITO PERSONAL', 'ARRENDAMIENTO', 'CRÉDITO REVOLVENTE'];
+export const ACTIVIDADES_ECONOMICAS = [
+  'COMERCIO AL POR MENOR DE ABARROTES',
+  'EMPLEADO ASALARIADO',
+  'TRANSPORTE DE CARGA',
+];
+export const DESTINOS_RECURSOS_PERFIL = ['CAPITAL DE TRABAJO', 'COMPRA DE MAQUINARIA', 'PAGO DE PASIVOS', 'CONSUMO PERSONAL'];
 export const FORMAS_PAGO = [
   ['E', 'Efectivo'],
   ['T', 'Transferencia'],
