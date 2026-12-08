@@ -59,6 +59,14 @@ export const PERIODICIDADES = [
   'MARTES Y VIERNES',
   'VIERNES',
 ];
+// Opciones de los datos generales del perfil. Son texto libre para PLD: con OTRO se escribe cualquier otro valor.
+export const TIPOS_CREDITO = ['CRÉDITO SIMPLE', 'CRÉDITO PERSONAL', 'ARRENDAMIENTO', 'CRÉDITO REVOLVENTE'];
+export const ACTIVIDADES_ECONOMICAS = [
+  'COMERCIO AL POR MENOR DE ABARROTES',
+  'EMPLEADO ASALARIADO',
+  'TRANSPORTE DE CARGA',
+];
+export const DESTINOS_RECURSOS_PERFIL = ['CAPITAL DE TRABAJO', 'COMPRA DE MAQUINARIA', 'PAGO DE PASIVOS', 'CONSUMO PERSONAL'];
 export const FORMAS_PAGO = [
   ['E', 'Efectivo'],
   ['T', 'Transferencia'],

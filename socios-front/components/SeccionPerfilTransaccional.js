@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import {
+  ACTIVIDADES_ECONOMICAS,
+  DESTINOS_RECURSOS_PERFIL,
   FORMAS_PAGO,
   GARANTIA_LIQUIDA,
   PERIODICIDADES,
+  TIPOS_CREDITO,
   TIPOS_GARANTIA,
   TIPOS_OPERACION,
 } from '../lib/catalogosPld';
@@ -22,6 +25,49 @@ const LINEA_VACIA = {
   importe: '',
   formasPago: [],
 };
+
+const OTRO = '__OTRO__';
+
+/**
+ * Lista de opciones con "OTRO" para escribir un valor que no está en ella. Un valor guardado que no es de la lista
+ * (perfiles capturados cuando el campo era libre) se muestra como OTRO con su texto.
+ */
+function SelectConOtro({ opciones, valor, onCambiar }) {
+  const deLaLista = (v) => opciones.includes(v);
+  const [otro, setOtro] = useState(false);
+  // Un texto fuera de la lista siempre es OTRO; vacío, solo si se acaba de elegir OTRO.
+  const mostrarOtro = vacio(valor) ? otro : !deLaLista(valor);
+  return (
+    <>
+      <select
+        value={mostrarOtro ? OTRO : valor ?? ''}
+        onChange={(e) => {
+          const elegido = e.target.value;
+          setOtro(elegido === OTRO);
+          onCambiar(elegido === OTRO ? '' : elegido);
+        }}
+        style={estiloInput}
+      >
+        <option value="">Seleccione una opción</option>
+        {opciones.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+        <option value={OTRO}>OTRO</option>
+      </select>
+      {mostrarOtro && (
+        <input
+          value={valor ?? ''}
+          onChange={(e) => onCambiar(e.target.value)}
+          placeholder="Especifique"
+          style={{ ...estiloInput, marginTop: 6 }}
+          autoFocus
+        />
+      )}
+    </>
+  );
+}
 
 const sinAcentos = (v) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
 const esGarantia = (tipo) => sinAcentos(tipo) === sinAcentos(GARANTIA_LIQUIDA);
@@ -299,13 +345,25 @@ export default function SeccionPerfilTransaccional({ value, onChange }) {
           </select>
         </Campo>
         <Campo etiqueta="Tipo">
-          <input value={value.tipoCredito} onChange={setPerfil('tipoCredito')} style={estiloInput} />
+          <SelectConOtro
+            opciones={TIPOS_CREDITO}
+            valor={value.tipoCredito}
+            onCambiar={(v) => cambiar('tipoCredito', v)}
+          />
         </Campo>
         <Campo etiqueta="Actividad económica">
-          <input value={value.actividadEconomica} onChange={setPerfil('actividadEconomica')} style={estiloInput} />
+          <SelectConOtro
+            opciones={ACTIVIDADES_ECONOMICAS}
+            valor={value.actividadEconomica}
+            onCambiar={(v) => cambiar('actividadEconomica', v)}
+          />
         </Campo>
         <Campo etiqueta="Destino de los recursos">
-          <input value={value.destinoRecursos} onChange={setPerfil('destinoRecursos')} style={estiloInput} />
+          <SelectConOtro
+            opciones={DESTINOS_RECURSOS_PERFIL}
+            valor={value.destinoRecursos}
+            onCambiar={(v) => cambiar('destinoRecursos', v)}
+          />
         </Campo>
       </div>
       <Campo etiqueta="Observaciones">
