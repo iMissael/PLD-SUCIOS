@@ -15,18 +15,28 @@ export const GARANTIA_LIQUIDA = 'GARANTÍA LÍQUIDA';
 /** Solo la garantía líquida lleva tipo de garantía. */
 export const TIPOS_GARANTIA = ['GARANTIA EXHIBIDA', 'GARANTIA ADICIONAL'] as const;
 
-/** Periodicidades que acepta la Matriz, más PAGO UNICO para lo que ocurre una sola vez (el desembolso). */
+/**
+ * Periodicidades del catálogo de Sicanet, en su mismo orden. DIARIA es la que Sicanet muestra como DIARIO.
+ * PAGO UNICO es para lo que ocurre una sola vez (el desembolso).
+ */
 export const PERIODICIDADES = [
-  'PAGO UNICO',
   'DIARIA',
   'SEMANAL',
   'CATORCENAL',
   'QUINCENAL',
+  'QUINCENAL QYF',
   'MENSUAL',
+  'MENSUAL MISMO DIA',
+  'MENSUAL FIN DE MES',
   'BIMESTRAL',
   'TRIMESTRAL',
+  'CUATRIMESTRE',
   'SEMESTRAL',
   'ANUAL',
+  'PAGO UNICO',
+  '3 DIAS',
+  'MARTES Y VIERNES',
+  'VIERNES',
 ] as const;
 
 /** E efectivo, T transferencia, * otras. */
