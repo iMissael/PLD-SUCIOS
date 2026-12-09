@@ -31,8 +31,17 @@ export class ConexionPldService {
 
   async guardar(dto: GuardarConexionPldDto): Promise<ConexionPldVista> {
     const actual = await this.repo.findOneBy({ id: 1 });
-    const clientSecret = dto.clientSecret?.trim() || actual?.clientSecret;
-    if (!clientSecret) throw new BadRequestException('clientSecret es obligatorio la primera vez');
+    const otraSofom =
+      actual !== null && (actual.tenantId !== dto.tenantId.trim() || actual.clientId !== dto.clientId.trim());
+    // El secreto guardado es de la SOFOM anterior: con otra SOFOM o client ID hay que capturar el suyo.
+    const clientSecret = dto.clientSecret?.trim() || (otraSofom ? undefined : actual?.clientSecret);
+    if (!clientSecret) {
+      throw new BadRequestException(
+        otraSofom
+          ? 'Cambiaste de SOFOM o de client ID: captura el client secret de la nueva conexión.'
+          : 'clientSecret es obligatorio la primera vez',
+      );
+    }
     await this.repo.save({
       id: 1,
       url: dto.url.trim().replace(/\/+$/, ''),
@@ -42,6 +51,13 @@ export class ConexionPldService {
     });
     this.cliente = null;
     return vista(await this.repo.findOneBy({ id: 1 }));
+  }
+
+  /** Borra la conexión para capturar la de otra SOFOM; la caja deja de mandar movimientos hasta entonces. */
+  async desconectar(): Promise<ConexionPldVista> {
+    await this.repo.delete({ id: 1 });
+    this.cliente = null;
+    return vista(null);
   }
 
   /** Pide un token a la Matriz con las credenciales guardadas. */
