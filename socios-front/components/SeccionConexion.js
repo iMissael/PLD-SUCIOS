@@ -23,6 +23,8 @@ export default function SeccionConexion({ apiUrl, token }) {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [envio, setEnvio] = useState(null);
 
   const encabezados = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
 
@@ -88,6 +90,28 @@ export default function SeccionConexion({ apiUrl, token }) {
       setError(err.message);
     } finally {
       setOcupado(false);
+    }
+  }
+
+  // Manda a la SOFOM las operaciones de prueba (las de seed:caja, seed:alertas y seed:seguimiento) para que la
+  // Matriz genere sus alertas. Repetirlo no duplica: los folios son fijos.
+  async function enviarOperacionesPrueba() {
+    if (!window.confirm(`¿Enviar las operaciones de prueba a la SOFOM ${guardada?.tenantId}? La Matriz generará sus alertas.`)) {
+      return;
+    }
+    setError('');
+    setAviso('');
+    setEnvio(null);
+    setEnviando(true);
+    try {
+      const res = await fetch(`${apiUrl}/conexion-pld/operaciones-prueba`, { method: 'POST', headers: encabezados });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(mensajeDeError(data, 'No se pudieron enviar las operaciones de prueba'));
+      setEnvio(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setEnviando(false);
     }
   }
 
@@ -162,13 +186,47 @@ export default function SeccionConexion({ apiUrl, token }) {
       )}
 
       <div className="form-actions">
-        <button className="button button--primary" type="submit" disabled={ocupado}>
+        <button className="button button--primary" type="submit" disabled={ocupado || enviando}>
           {ocupado ? 'Guardando…' : 'Guardar conexión'}
         </button>
-        <button className="button button--secondary" type="button" onClick={probar} disabled={ocupado || !configurada}>
+        <button
+          className="button button--secondary"
+          type="button"
+          onClick={probar}
+          disabled={ocupado || enviando || !configurada}
+        >
           Probar conexión
         </button>
       </div>
+
+      <h3>Operaciones de prueba</h3>
+      <p className="form-note">
+        Manda a la SOFOM conectada las operaciones de caja de prueba (autorización, inusuales y relevantes, y
+        seguimiento) para que la Matriz genere sus alertas. Puede tardar un par de minutos. Repetirlo no duplica
+        operaciones.
+      </p>
+      <div className="form-actions">
+        <button
+          className="button button--secondary"
+          type="button"
+          onClick={enviarOperacionesPrueba}
+          disabled={ocupado || enviando || !configurada}
+        >
+          {enviando ? 'Enviando operaciones…' : 'Enviar operaciones de prueba'}
+        </button>
+      </div>
+      {envio && (
+        <div className={`notice${envio.errores ? ' notice--warning' : ''}`} role="status">
+          <p>
+            Se mandaron {envio.operaciones} operaciones a la SOFOM {envio.tenantId}: la Matriz generó {envio.alertas}{' '}
+            alertas{envio.errores ? ` y hubo ${envio.errores} errores` : ''}.
+          </p>
+          <details>
+            <summary>Ver detalle por operación</summary>
+            <pre style={{ whiteSpace: 'pre-wrap', maxHeight: '24rem', overflowY: 'auto' }}>{envio.lineas.join('\n')}</pre>
+          </details>
+        </div>
+      )}
     </form>
   );
 }
