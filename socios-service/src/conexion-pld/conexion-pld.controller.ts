@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Post, Put, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
@@ -25,6 +25,12 @@ export class ConexionPldController {
   @Put()
   guardar(@Body() dto: GuardarConexionPldDto) {
     return this.conexion.guardar(dto);
+  }
+
+  /** Borra la conexión actual para conectar el servicio a otra SOFOM. */
+  @Delete()
+  desconectar() {
+    return this.conexion.desconectar();
   }
 
   @Post('prueba')

@@ -93,6 +93,38 @@ export default function SeccionConexion({ apiUrl, token }) {
     }
   }
 
+  // Borra la conexión guardada para capturar la de otra SOFOM (su tenant, client ID y client secret).
+  async function conectarOtraSofom() {
+    if (
+      !window.confirm(
+        `¿Desconectar la SOFOM ${guardada?.tenantId} para conectar otra? La caja no podrá mandar movimientos hasta ` +
+          'que guardes la nueva conexión.',
+      )
+    ) {
+      return;
+    }
+    setError('');
+    setAviso('');
+    setEnvio(null);
+    setOcupado(true);
+    try {
+      const res = await fetch(`${apiUrl}/conexion-pld`, { method: 'DELETE', headers: encabezados });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(mensajeDeError(data, 'No se pudo borrar la conexión'));
+      const anterior = guardada?.tenantId;
+      setGuardada(data);
+      setF((prev) => ({ ...VACIA, url: prev.url }));
+      setAviso(
+        `Se desconectó la SOFOM ${anterior}. Captura el tenant, el client ID y el client secret de la nueva SOFOM ` +
+          '(los da la Matriz en Monitoreo de SOFOMes → Estado de conexión) y guarda.',
+      );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
   // Manda a la SOFOM las operaciones de prueba (las de seed:caja, seed:alertas y seed:seguimiento) para que la
   // Matriz genere sus alertas. Repetirlo no duplica: los folios son fijos.
   async function enviarOperacionesPrueba() {
@@ -197,6 +229,16 @@ export default function SeccionConexion({ apiUrl, token }) {
         >
           Probar conexión
         </button>
+        {configurada && (
+          <button
+            className="button button--secondary"
+            type="button"
+            onClick={conectarOtraSofom}
+            disabled={ocupado || enviando}
+          >
+            Conectar a otra SOFOM
+          </button>
+        )}
       </div>
 
       <h3>Operaciones de prueba</h3>
