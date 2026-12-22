@@ -96,6 +96,7 @@ export function perfilAFormulario(perfil) {
   return {
     lineas: lineas.map((l) => ({ ...l, tipoGarantia: l.tipoGarantia ?? null })),
     moneda: p.moneda ?? 'MXN',
+    ingresosDeclarados: p.ingresosDeclarados ?? '',
     tipoCredito: p.tipoCredito ?? '',
     actividadEconomica: p.actividadEconomica ?? '',
     destinoRecursos: p.destinoRecursos ?? '',
@@ -131,6 +132,7 @@ export function perfilAPayload(f) {
     lineas,
     pretendePrepagos: f.pretendePrepagos,
     moneda: f.moneda,
+    ingresosDeclarados: vacio(f.ingresosDeclarados) ? undefined : Number(f.ingresosDeclarados),
     disponibilidad: principal.importe,
     numeroOperacionesMes: principal.numeroOperacionesMes,
     periodicidad: principal.periodicidad === 'PAGO UNICO' ? undefined : principal.periodicidad,
@@ -343,6 +345,16 @@ export default function SeccionPerfilTransaccional({ value, onChange }) {
             <option value="MXN">MXN</option>
             <option value="USD">USD</option>
           </select>
+        </Campo>
+        <Campo etiqueta={`Ingresos mensuales declarados (${value.moneda})`}>
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            value={value.ingresosDeclarados}
+            onChange={setPerfil('ingresosDeclarados')}
+            style={estiloInput}
+          />
         </Campo>
         <Campo etiqueta="Tipo">
           <SelectConOtro

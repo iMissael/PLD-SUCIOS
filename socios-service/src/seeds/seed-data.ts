@@ -413,6 +413,25 @@ const inusualesTercero = [
   }),
 ];
 
+/**
+ * INUSUALES (I) · Ingresos declarados (regla 30): un abono mayor a los ingresos que declaró más el umbral de
+ * Parámetros de alertas (20% por omisión). La disponibilidad es alta para que solo salga la 30.
+ */
+const inusualesIngresos = [
+  acreditadoPrueba({
+    codigo: 'CLI-945', escenario: 'Ingresos declarados (regla 30): declara 20,000 MXN al mes de ingresos (24,000 con el umbral); un abono de 30,000 por transferencia dispara la alerta',
+    tipoPersona: TipoPersona.FISICA, nombre: 'ALBERTO', apellidoPaterno: 'RUIZ', apellidoMaterno: 'PEÑA',
+    rfc: 'RUPA850310K21', curp: curpCon('RUPA850310HDFZXL0'), fechaNacimiento: '1985-03-10',
+    actividadEconomica: '6400006', fechaInicioActividad: '2012-02-01',
+    localidadId: 105249, municipio: 'BENITO JUAREZ', entidad: 'CIUDAD DE MEXICO',
+    credito: { tipoCreditoId: 2, monto: 200000, origenRecursosId: 2, destinoRecursosId: 2, canalPagoId: 1 },
+    perfilTransaccional: {
+      disponibilidad: 50000, ingresosDeclarados: 20000, moneda: 'MXN', numeroOperacionesMes: 4, periodicidad: 'MENSUAL',
+      formasPago: ['E', 'T'], observacionesEjecutivo: 'Perfil de prueba',
+    },
+  }),
+];
+
 /** RELEVANTES (R) · Una operación en efectivo de más de 7,500 USD (regla 4). */
 const relevantes = [
   acreditadoPrueba({
@@ -516,6 +535,7 @@ const acreditadosAlertas = [
   ...inusualesPerfilPromedio,
   ...inusualesLazos,
   ...inusualesTercero,
+  ...inusualesIngresos,
   ...relevantes,
   ...seguimiento,
   ...autorizacion,

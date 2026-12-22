@@ -57,6 +57,8 @@ export interface PerfilTransaccional {
   lineas?: LineaPerfil[];
   pretendePrepagos?: boolean;
   disponibilidad?: number;
+  /** Ingresos mensuales que declara, en la moneda del perfil; la Matriz los usa en la alerta 30. */
+  ingresosDeclarados?: number;
   moneda?: string;
   numeroOperacionesMes?: number;
   periodicidad?: string;
