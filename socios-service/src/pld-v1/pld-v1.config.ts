@@ -2,10 +2,11 @@
  * Configuración del contrato v1 que consume la Matriz PLD (sistema-sicanet-pld, adaptadores SicanetPld*).
  *
  * PLD pide un token con client credentials a `{url}/oauth/token` y consulta `{url}/acreditados`,
- * `{url}/empleados` y `{url}/productos-credito`. Aquí todo cuelga de `/v1`, así que en PLD la URL del
- * sistema de la SOFOM es `http://localhost:3001/v1`.
+ * `{url}/empleados` y `{url}/productos-credito`; en PLD la URL del sistema de la SOFOM es `http://localhost:3001`.
+ * Esas consultas comparten ruta con el panel: `rutaContratoPld` manda las que traen token de sistema a los
+ * controladores del contrato, montados bajo PREFIJO_INTERNO.
  */
-export const PREFIJO_V1 = 'v1';
+export const PREFIJO_INTERNO = 'contrato-pld';
 
 // Funciones y no constantes: el .env se carga después de importar los módulos.
 

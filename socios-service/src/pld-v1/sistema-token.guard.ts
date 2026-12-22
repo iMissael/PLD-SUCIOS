@@ -1,7 +1,7 @@
 import { CanActivate, ExecutionContext, HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 
-/** Solo deja pasar tokens emitidos por `/v1/oauth/token`; las sesiones del panel no sirven aquí. */
+/** Solo deja pasar tokens emitidos por `/oauth/token`; las sesiones del panel no sirven aquí. */
 @Injectable()
 export class SistemaTokenGuard implements CanActivate {
   constructor(private readonly jwtService: JwtService) {}

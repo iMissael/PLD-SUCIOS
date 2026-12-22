@@ -5,7 +5,7 @@ import { FindOptionsWhere, ILike, Repository } from 'typeorm';
 import { Acreditado } from '../acreditados/entities/acreditado.entity';
 import { Empleado } from '../empleados/entities/empleado.entity';
 import { ProductoCredito } from '../productos-credito/entities/producto-credito.entity';
-import { PREFIJO_V1 } from './pld-v1.config';
+import { PREFIJO_INTERNO } from './pld-v1.config';
 import {
   acreditadoDetalle,
   acreditadoResumen,
@@ -17,10 +17,11 @@ import {
 import { SistemaTokenGuard } from './sistema-token.guard';
 
 /**
- * Consultas del contrato v1 para la Matriz PLD. Listados: `q` (texto), `page` (desde 1) y `size`; responden
+ * Consultas del contrato v1 para la Matriz PLD. Se llaman como `/acreditados`, `/empleados` y
+ * `/productos-credito` con token de sistema (ver `rutaContratoPld`). Listados: `q` (texto), `page` (desde 1) y `size`; responden
  * `{contenido, pagina, tamanio, total}`. Detalle inexistente: 404, que PLD lee como "no existe".
  */
-@Controller(PREFIJO_V1)
+@Controller(PREFIJO_INTERNO)
 @UseGuards(SistemaTokenGuard)
 export class ConsultasV1Controller {
   constructor(

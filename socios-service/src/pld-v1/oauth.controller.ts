@@ -1,13 +1,13 @@
 import { Body, Controller, HttpCode, HttpException, HttpStatus, Post } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { timingSafeEqual } from 'crypto';
-import { clientesV1, duracionTokenSegundos, PREFIJO_V1 } from './pld-v1.config';
+import { clientesV1, duracionTokenSegundos } from './pld-v1.config';
 
 /**
- * `POST /v1/oauth/token` (OAuth2 client credentials). PLD manda un formulario
+ * `POST /oauth/token` (OAuth2 client credentials). PLD manda un formulario
  * `application/x-www-form-urlencoded` con grant_type, client_id y client_secret.
  */
-@Controller(`${PREFIJO_V1}/oauth`)
+@Controller('oauth')
 export class OauthController {
   constructor(private readonly jwtService: JwtService) {}
 

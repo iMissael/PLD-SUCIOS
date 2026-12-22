@@ -9,7 +9,7 @@ import { OauthController } from './oauth.controller';
 import { secretoTokenV1 } from './pld-v1.config';
 import { SistemaTokenGuard } from './sistema-token.guard';
 
-/** Contrato v1 que consume la Matriz PLD: token de sistema y consultas de solo lectura bajo `/v1`. */
+/** Contrato v1 que consume la Matriz PLD: token de sistema y consultas de solo lectura. */
 @Module({
   imports: [
     TypeOrmModule.forFeature([Acreditado, Empleado, ProductoCredito]),
@@ -17,5 +17,6 @@ import { SistemaTokenGuard } from './sistema-token.guard';
   ],
   controllers: [OauthController, ConsultasV1Controller],
   providers: [SistemaTokenGuard],
+  exports: [JwtModule],
 })
 export class PldV1Module {}
