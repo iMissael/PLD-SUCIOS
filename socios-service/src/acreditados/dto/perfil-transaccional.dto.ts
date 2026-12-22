@@ -67,6 +67,13 @@ export class PerfilTransaccionalDto {
   @Min(0)
   disponibilidad?: number;
 
+  // Ingresos mensuales que declara, en la moneda del perfil. La Matriz compara cada abono contra ellos más el
+  // umbral de Parámetros de alertas (alerta 30); sin ellos esa alerta no se evalúa.
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  ingresosDeclarados?: number;
+
   @IsOptional()
   @IsIn(['MXN', 'USD'])
   moneda?: string;

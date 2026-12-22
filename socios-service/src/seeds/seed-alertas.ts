@@ -18,7 +18,7 @@ import { hoyEnMexico, resumenVacio, type Bitacora, type ResumenEnvio } from '../
  * La fecha es la de hoy para que las acumuladas del mes caigan en el mismo periodo; las de USD necesitan tipo de
  * cambio de hoy en la Matriz. Una regla inactiva en la SOFOM no genera su alerta.
  *
- * Las de perfil (1, 2, 12 y 13) leen el perfil de este servicio: tiene que estar levantado (pnpm run start:dev).
+ * Las de perfil (1, 2, 12, 13 y 30) leen el perfil de este servicio: tiene que estar levantado (pnpm run start:dev).
  * Las acumuladas aplican la tolerancia de la SOFOM (Parámetros de alertas, 20% por omisión): los casos la rebasan.
  * La de lazos (20) además necesita que la Matriz ya tenga confirmadas las coincidencias de las personas relacionadas
  * (revisión de personas relacionadas); sin ellas el abono no genera alerta.
@@ -178,6 +178,11 @@ const CASOS: Caso[] = [
         pagadorNombre: 'PEDRO TERCERO PAGADOR', pagadorRfc: 'TEPP800101AB2',
       },
     ],
+  },
+  {
+    acreditado: 'CLI-945',
+    regla: '30 · abono mayor a los ingresos declarados más el umbral (20,000 MXN, 24,000 con el umbral)',
+    movimientos: [{ folioOperacion: 'SEED-ALE-30-1', tipoMovimiento: ABONO, importe: 30000, formaPago: 'T' }],
   },
   {
     acreditado: 'CLI-941',
