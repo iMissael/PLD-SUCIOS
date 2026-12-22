@@ -7,8 +7,12 @@ const estiloInput = { padding: 6, fontSize: 14 };
 const estiloGrid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 12 };
 
 const DECISIONES = {
-  AUTORIZADO: { boton: 'Autorizar operación', hecho: 'autorizada' },
-  CANCELADO: { boton: 'Cancelar operación', hecho: 'cancelada' },
+  // Quien autoriza la aprueba.
+  AUTORIZADO: { boton: 'Autorizar operación', hecho: 'autorizada', pideAutorizante: true },
+  // Quien autoriza la niega: la Matriz rechaza sus alertas de autorización y cancela el movimiento.
+  RECHAZADO: { boton: 'Rechazar operación', hecho: 'rechazada', pideAutorizante: true },
+  // Se retira antes de que alguien decida (el cliente desiste, error de captura): no pide autorizante.
+  CANCELADO: { boton: 'Cancelar operación', hecho: 'cancelada', pideAutorizante: false },
 };
 
 function mensajeDeError(data, porDefecto) {
@@ -69,12 +73,13 @@ export default function SeccionAutorizacion({ apiUrl, token, folioOperacion }) {
       setError('Elige quién solicita la autorización.');
       return;
     }
-    if (estatus === 'AUTORIZADO' && !autorizanteId) {
-      setError('Elige quién autoriza la operación.');
+    const { pideAutorizante } = DECISIONES[estatus];
+    if (pideAutorizante && !autorizanteId) {
+      setError(`Elige quién autoriza para ${estatus === 'RECHAZADO' ? 'rechazar' : 'autorizar'} la operación.`);
       return;
     }
     const cuerpo = { estatus, solicitanteId };
-    if (estatus === 'AUTORIZADO') {
+    if (pideAutorizante) {
       cuerpo.autorizanteId = autorizanteId;
       cuerpo.fechaAutorizacion = ahoraLocal();
     }
@@ -134,23 +139,22 @@ export default function SeccionAutorizacion({ apiUrl, token, folioOperacion }) {
       </div>
       {error && <p style={{ color: 'crimson', whiteSpace: 'pre-wrap', margin: 0 }}>{error}</p>}
       <div className="form-actions" style={{ marginTop: 0 }}>
-        <button
-          className="button button--primary"
-          type="button"
-          onClick={() => decidir('AUTORIZADO')}
-          disabled={enviando}
-        >
-          {DECISIONES.AUTORIZADO.boton}
-        </button>
-        <button
-          className="button button--secondary"
-          type="button"
-          onClick={() => decidir('CANCELADO')}
-          disabled={enviando}
-        >
-          {DECISIONES.CANCELADO.boton}
-        </button>
+        {['AUTORIZADO', 'RECHAZADO', 'CANCELADO'].map((estatus) => (
+          <button
+            key={estatus}
+            className={`button ${estatus === 'AUTORIZADO' ? 'button--primary' : 'button--secondary'}`}
+            type="button"
+            onClick={() => decidir(estatus)}
+            disabled={enviando}
+          >
+            {DECISIONES[estatus].boton}
+          </button>
+        ))}
       </div>
+      <p className="form-note" style={{ margin: 0 }}>
+        Rechazar: quien autoriza niega la operación. Cancelar: se retira antes de que alguien decida, sin autorizante.
+        En los dos casos la Matriz cancela el movimiento.
+      </p>
     </div>
   );
 }

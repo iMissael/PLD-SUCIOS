@@ -212,7 +212,7 @@ export async function enviarOperacionesDeAlertas(
       resumen.errores++;
       continue;
     }
-    log(`\n${caso.acreditado} · regla ${caso.regla}`);
+    log(`\n${caso.acreditado} · alerta ${caso.regla}`);
     const historicos = caso.abonoMensualDesdeAlta
       ? fechasMensualesDesde(String(acreditado.fechaAlta), hoy).map((fecha, k) => ({
           folioOperacion: `${caso.abonoMensualDesdeAlta!.prefijo}-H${k + 1}`, tipoMovimiento: ABONO, fecha,
