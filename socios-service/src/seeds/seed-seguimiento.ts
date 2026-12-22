@@ -6,8 +6,8 @@ import { Empleado } from '../empleados/entities/empleado.entity';
 import { PersonaRelacionada } from '../personas-relacionadas/entities/persona-relacionada.entity';
 import { operacionPld, type Movimiento } from '../caja/caja.mapeo';
 import { PldCajaClient } from '../caja/pld-caja.client';
+import { hoyEnMexico, resumenVacio, type Bitacora, type ResumenEnvio } from '../operaciones-prueba/resumen';
 
-config();
 
 /**
  * Manda a la Matriz PLD las operaciones de caja que disparan las alertas de seguimiento (tipo S), una por regla.
@@ -23,7 +23,6 @@ config();
  * confirma una coincidencia en lista negra.
  */
 
-const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
 const ABONO = 'ABONO A CRÉDITO';
 
 interface Caso {
@@ -90,11 +89,43 @@ const CASOS: Caso[] = [
   },
 ];
 
-async function run() {
-  const pedidos = process.argv.slice(2).map((c) => c.toUpperCase());
+/** Manda a la SOFOM de `pld` las operaciones de seguimiento. La usan este seed y el botón del panel. */
+export async function enviarOperacionesDeSeguimiento(
+  dataSource: DataSource,
+  pld: PldCajaClient,
+  log: Bitacora = console.log,
+  pedidos: string[] = [],
+): Promise<ResumenEnvio> {
   const casos = pedidos.length ? CASOS.filter((c) => pedidos.includes(c.acreditado)) : CASOS;
   if (casos.length === 0) throw new Error(`Ningun caso coincide con: ${pedidos.join(', ')}`);
+  const hoy = hoyEnMexico();
+  const resumen = resumenVacio();
+  for (const caso of casos) {
+    const acreditado = await dataSource.getRepository(Acreditado).findOneBy({ codigo: caso.acreditado });
+    if (!acreditado) {
+      log(`${caso.acreditado}: no existe en la base; corre primero pnpm run seed:data`);
+      resumen.errores++;
+      continue;
+    }
+    log(`\n${caso.acreditado} · regla ${caso.regla}`);
+    for (const movimiento of caso.movimientos) {
+      resumen.operaciones++;
+      try {
+        const evaluacion = await pld.evaluar(operacionPld(acreditado, { ...movimiento, fecha: hoy }));
+        const alertas = evaluacion.alertas.map((a) => `#${a.folio} ${a.descripcion ?? ''}`.trim());
+        resumen.alertas += alertas.length;
+        log(`    ${movimiento.folioOperacion}: ${alertas.length ? alertas.join(' | ') : 'sin alertas'}`);
+      } catch (e) {
+        resumen.errores++;
+        log(`    ${movimiento.folioOperacion}: ERROR ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+  }
+  return resumen;
+}
 
+async function run() {
+  config();
   const dataSource = new DataSource({
     type: 'postgres',
     host: process.env.DB_HOST ?? 'localhost',
@@ -105,38 +136,19 @@ async function run() {
     entities: [Usuario, Empleado, Acreditado, PersonaRelacionada],
   });
   await dataSource.initialize();
-  const sofoms = [await PldCajaClient.desdeConexionGuardada(dataSource)];
-  let fallidos = 0;
   try {
-    for (const caso of casos) {
-      const acreditado = await dataSource.getRepository(Acreditado).findOneBy({ codigo: caso.acreditado });
-      if (!acreditado) {
-        console.log(`${caso.acreditado}: no existe en la base; corre primero pnpm run seed:data`);
-        fallidos++;
-        continue;
-      }
-      console.log(`\n${caso.acreditado} · regla ${caso.regla}`);
-      for (const pld of sofoms) {
-        if (sofoms.length > 1) console.log(`  SOFOM ${pld.tenantId}`);
-        for (const movimiento of caso.movimientos) {
-          try {
-            const evaluacion = await pld.evaluar(operacionPld(acreditado, { ...movimiento, fecha: hoy }));
-            const alertas = evaluacion.alertas.map((a) => `#${a.folio} ${a.descripcion ?? ''}`.trim());
-            console.log(`    ${movimiento.folioOperacion}: ${alertas.length ? alertas.join(' | ') : 'sin alertas'}`);
-          } catch (e) {
-            fallidos++;
-            console.log(`    ${movimiento.folioOperacion}: ERROR ${e instanceof Error ? e.message : String(e)}`);
-          }
-        }
-      }
-    }
+    const pld = await PldCajaClient.desdeConexionGuardada(dataSource);
+    const pedidos = process.argv.slice(2).map((c) => c.toUpperCase());
+    const { errores } = await enviarOperacionesDeSeguimiento(dataSource, pld, console.log, pedidos);
+    if (errores) process.exitCode = 1;
   } finally {
     await dataSource.destroy();
   }
-  if (fallidos) process.exitCode = 1;
 }
 
-run().catch((e) => {
-  console.error(e instanceof Error ? e.message : e);
-  process.exit(1);
-});
+if (require.main === module) {
+  run().catch((e) => {
+    console.error(e instanceof Error ? e.message : e);
+    process.exit(1);
+  });
+}

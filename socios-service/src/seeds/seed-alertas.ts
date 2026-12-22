@@ -6,8 +6,8 @@ import { Empleado } from '../empleados/entities/empleado.entity';
 import { PersonaRelacionada } from '../personas-relacionadas/entities/persona-relacionada.entity';
 import { operacionPld, type Movimiento } from '../caja/caja.mapeo';
 import { PldCajaClient } from '../caja/pld-caja.client';
+import { hoyEnMexico, resumenVacio, type Bitacora, type ResumenEnvio } from '../operaciones-prueba/resumen';
 
-config();
 
 /**
  * Manda a la Matriz PLD las operaciones de caja que disparan las alertas inusuales (I) y relevantes (R) de los
@@ -34,7 +34,6 @@ config();
  * coincidencia del escaneo.
  */
 
-const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
 const ABONO = 'ABONO A CRÉDITO';
 
 interface Caso {
@@ -46,7 +45,7 @@ interface Caso {
 }
 
 /** El mismo día de cada mes desde el alta (máximo el 28), mientras caiga antes del mes en curso. */
-function fechasMensualesDesde(alta: string): string[] {
+function fechasMensualesDesde(alta: string, hoy: string): string[] {
   const [anio, mes, dia] = alta.slice(0, 10).split('-').map(Number);
   const inicioMesActual = `${hoy.slice(0, 7)}-01`;
   const fechas: string[] = [];
@@ -187,11 +186,56 @@ const CASOS: Caso[] = [
   },
 ];
 
-async function run() {
-  const pedidos = process.argv.slice(2).map((c) => c.toUpperCase());
+/**
+ * Manda a la SOFOM de `pld` las operaciones de los casos (todos, o los acreditados de `pedidos`). La usan este seed y
+ * el botón "Enviar operaciones de prueba" del panel.
+ */
+export async function enviarOperacionesDeAlertas(
+  dataSource: DataSource,
+  pld: PldCajaClient,
+  log: Bitacora = console.log,
+  pedidos: string[] = [],
+): Promise<ResumenEnvio> {
   const casos = pedidos.length ? CASOS.filter((c) => pedidos.includes(c.acreditado)) : CASOS;
   if (casos.length === 0) throw new Error(`Ningún caso coincide con: ${pedidos.join(', ')}`);
+  const hoy = hoyEnMexico();
+  const resumen = resumenVacio();
+  for (const caso of casos) {
+    const acreditado = await dataSource.getRepository(Acreditado).findOneBy({ codigo: caso.acreditado });
+    if (!acreditado) {
+      log(`${caso.acreditado}: no existe en la base; corre primero pnpm run seed:data`);
+      resumen.errores++;
+      continue;
+    }
+    log(`\n${caso.acreditado} · regla ${caso.regla}`);
+    const historicos = caso.abonoMensualDesdeAlta
+      ? fechasMensualesDesde(String(acreditado.fechaAlta), hoy).map((fecha, k) => ({
+          folioOperacion: `${caso.abonoMensualDesdeAlta!.prefijo}-H${k + 1}`, tipoMovimiento: ABONO, fecha,
+          importe: caso.abonoMensualDesdeAlta!.importe, formaPago: caso.abonoMensualDesdeAlta!.formaPago,
+        }))
+      : [];
+    if (caso.abonoMensualDesdeAlta && historicos.length === 0) {
+      log(`  ${caso.acreditado}: su fecha de alta (${acreditado.fechaAlta}) es de este mes; corre seed:data para darle antigüedad`);
+    }
+    for (const movimiento of [...historicos, ...caso.movimientos]) {
+      resumen.operaciones++;
+      try {
+        const evaluacion = await pld.evaluar(operacionPld(acreditado, { fecha: hoy, ...movimiento }));
+        const alertas = evaluacion.alertas.map((a) => `#${a.folio} ${a.descripcion ?? ''}`.trim());
+        resumen.alertas += alertas.length;
+        const avisos = evaluacion.advertencias.length ? ` (avisos: ${evaluacion.advertencias.join('; ')})` : '';
+        log(`    ${movimiento.folioOperacion}: ${alertas.length ? alertas.join(' | ') : 'sin alertas'}${avisos}`);
+      } catch (e) {
+        resumen.errores++;
+        log(`    ${movimiento.folioOperacion}: ERROR ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+  }
+  return resumen;
+}
 
+async function run() {
+  config();
   const dataSource = new DataSource({
     type: 'postgres',
     host: process.env.DB_HOST ?? 'localhost',
@@ -202,48 +246,19 @@ async function run() {
     entities: [Usuario, Empleado, Acreditado, PersonaRelacionada],
   });
   await dataSource.initialize();
-  const sofoms = [await PldCajaClient.desdeConexionGuardada(dataSource)];
-  let fallidos = 0;
   try {
-    for (const caso of casos) {
-      const acreditado = await dataSource.getRepository(Acreditado).findOneBy({ codigo: caso.acreditado });
-      if (!acreditado) {
-        console.log(`${caso.acreditado}: no existe en la base; corre primero pnpm run seed:data`);
-        fallidos++;
-        continue;
-      }
-      console.log(`\n${caso.acreditado} · regla ${caso.regla}`);
-      const historicos = caso.abonoMensualDesdeAlta
-        ? fechasMensualesDesde(String(acreditado.fechaAlta)).map((fecha, k) => ({
-            folioOperacion: `${caso.abonoMensualDesdeAlta!.prefijo}-H${k + 1}`, tipoMovimiento: ABONO, fecha,
-            importe: caso.abonoMensualDesdeAlta!.importe, formaPago: caso.abonoMensualDesdeAlta!.formaPago,
-          }))
-        : [];
-      if (caso.abonoMensualDesdeAlta && historicos.length === 0) {
-        console.log(`  ${caso.acreditado}: su fecha de alta (${acreditado.fechaAlta}) es de este mes; corre seed:data para darle antigüedad`);
-      }
-      for (const pld of sofoms) {
-        if (sofoms.length > 1) console.log(`  SOFOM ${pld.tenantId}`);
-        for (const movimiento of [...historicos, ...caso.movimientos]) {
-          try {
-            const evaluacion = await pld.evaluar(operacionPld(acreditado, { fecha: hoy, ...movimiento }));
-            const alertas = evaluacion.alertas.map((a) => `#${a.folio} ${a.descripcion ?? ''}`.trim());
-            const avisos = evaluacion.advertencias.length ? ` (avisos: ${evaluacion.advertencias.join('; ')})` : '';
-            console.log(`    ${movimiento.folioOperacion}: ${alertas.length ? alertas.join(' | ') : 'sin alertas'}${avisos}`);
-          } catch (e) {
-            fallidos++;
-            console.log(`    ${movimiento.folioOperacion}: ERROR ${e instanceof Error ? e.message : String(e)}`);
-          }
-        }
-      }
-    }
+    const pld = await PldCajaClient.desdeConexionGuardada(dataSource);
+    const pedidos = process.argv.slice(2).map((c) => c.toUpperCase());
+    const { errores } = await enviarOperacionesDeAlertas(dataSource, pld, console.log, pedidos);
+    if (errores) process.exitCode = 1;
   } finally {
     await dataSource.destroy();
   }
-  if (fallidos) process.exitCode = 1;
 }
 
-run().catch((e) => {
-  console.error(e instanceof Error ? e.message : e);
-  process.exit(1);
-});
+if (require.main === module) {
+  run().catch((e) => {
+    console.error(e instanceof Error ? e.message : e);
+    process.exit(1);
+  });
+}

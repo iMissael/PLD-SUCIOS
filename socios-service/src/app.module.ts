@@ -15,6 +15,7 @@ import { AuthModule } from './auth/auth.module';
 import { CajaModule } from './caja/caja.module';
 import { ConexionPld } from './conexion-pld/conexion-pld.entity';
 import { ConexionPldModule } from './conexion-pld/conexion-pld.module';
+import { PldV1Module } from './pld-v1/pld-v1.module';
 import { AppController } from './app.controller';
 import { MIGRACIONES } from './migrations';
 
@@ -44,6 +45,7 @@ import { MIGRACIONES } from './migrations';
     CajaModule,
     ConexionPldModule,
     ProductosCreditoModule,
+    PldV1Module,
   ],
 })
 export class AppModule {}
