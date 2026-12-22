@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { formatearMonto } from '../lib/formato';
 import { GARANTIA_LIQUIDA, TIPOS_GARANTIA, TIPOS_OPERACION } from '../lib/catalogosPld';
+import SeccionAutorizacion from './SeccionAutorizacion';
 
 // Movimiento de caja que se manda a la Matriz PLD: la Matriz genera las alertas que la SOFOM tenga
 // activas. Mismos campos que valida la API (registrar-movimiento.dto.ts). Los tipos de movimiento son los tipos de
@@ -208,7 +209,12 @@ export default function FormularioMovimiento({ apiUrl, token, acreditado, onCerr
             {f.moneda === 'MXN' ? '' : f.moneda})
           </h3>
           {evaluacion.requiereAutorizacion && (
-            <p className="notice notice--warning">La operación queda en espera de autorización.</p>
+            <SeccionAutorizacion
+              key={resultado.folioOperacion}
+              apiUrl={apiUrl}
+              token={token}
+              folioOperacion={resultado.folioOperacion}
+            />
           )}
           {evaluacion.alertas.length === 0 ? (
             <p>La Matriz PLD no generó alertas con este movimiento.</p>
